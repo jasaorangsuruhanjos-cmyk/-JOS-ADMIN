@@ -753,11 +753,13 @@ async function loadOrders(){
   const paymentLabel=v=>({unpaid:'Menunggu pembayaran',menunggu_verifikasi:'Menunggu verifikasi admin',diterima:'Pembayaran terverifikasi',ditolak:'Pembayaran ditolak'}[String(v||'').toLowerCase()]||v||'Belum ada pembayaran');
   const paymentPanel=o=>{
    const p=latestPayment.get(String(o.id));
-   if(!p)return '<div class="notice" style="margin-top:10px">Belum ada bukti pembayaran yang dikirim pelanggan.</div>';
-   const status=String(p.status_pembayaran||'').toLowerCase(),url=proofUrls[String(p.id)];
-   const proof=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Bukti pembayaran" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border:1px solid var(--line);border-radius:10px;margin-top:8px"></a><div class="actions"><a class="btn gray" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">Buka bukti ukuran penuh</a></div>`:(p.bukti_pembayaran?'<div class="notice">Bukti pembayaran belum dapat ditampilkan. Periksa Storage bucket payment-proofs.</div>':'<div class="sub">Pelanggan belum mengunggah bukti.</div>');
-   const verify=status==='menunggu_verifikasi'?`<div class="actions"><button class="btn green" onclick="verifyOrderPayment('${esc(p.id)}')">Konfirmasi pembayaran diterima</button></div><div class="field"><label>Alasan penolakan pembayaran</label><select id="reject-reason-${esc(p.id)}"><option value="">Pilih alasan jika pembayaran ditolak</option><option value="Pembayaran belum masuk atau tidak dapat diverifikasi">Pembayaran belum masuk / tidak dapat diverifikasi</option><option value="Bukti pembayaran buram atau tidak terbaca">Bukti pembayaran buram / tidak terbaca</option><option value="Bukti pembayaran salah atau tidak sesuai">Bukti pembayaran salah / tidak sesuai</option><option value="Nominal pembayaran tidak sesuai">Nominal pembayaran tidak sesuai</option><option value="Lainnya">Lainnya</option></select><textarea id="reject-note-${esc(p.id)}" rows="2" placeholder="Isi keterangan tambahan jika memilih Lainnya atau perlu penjelasan..."></textarea></div><div class="actions"><button class="btn red" onclick="rejectOrderPayment('${esc(p.id)}')">Tolak pembayaran</button></div>`:'';
-   return `<div class="item" style="background:#f8fbfe;margin-top:10px"><strong>Informasi pembayaran</strong><div class="meta">Status: <b>${esc(paymentLabel(status))}</b><br>Total tagihan: <b>${money(p.total_tagihan)}</b><br>Metode: ${esc(p.metode_pembayaran||'QRIS')}<br>Dikirim: ${dt(p.dibuat_pada)}${p.diverifikasi_pada?'<br>Diverifikasi: '+dt(p.diverifikasi_pada):''}${p.catatan_admin?'<br>Catatan admin: '+esc(p.catatan_admin):''}</div>${proof}${verify}</div>`;
+   const status=String(p?.status_pembayaran||'').toLowerCase();
+   const url=p?proofUrls[String(p.id)]:'';
+   const proof=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Bukti pembayaran" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border:1px solid var(--line);border-radius:10px;margin-top:8px"></a><div class="actions"><a class="btn gray" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">Buka bukti ukuran penuh</a></div>`:(p?.bukti_pembayaran?'<div class="notice">Bukti pembayaran belum dapat ditampilkan. Periksa Storage bucket payment-proofs.</div>':'<div class="sub">Belum ada bukti pembayaran yang tersimpan.</div>');
+   const uploadBox=status==='diterima'?'':`<div style="margin-top:12px;padding:12px;border:1px dashed #9ab7d1;border-radius:12px;background:#fff"><strong>Tambahkan bukti pembayaran dari WhatsApp</strong><div class="sub" style="margin:5px 0 9px">Pilih foto bukti transfer/QRIS yang dikirim pelanggan. Bukti akan disimpan pada pesanan ini, bukan dikirim ke mitra.</div><input id="admin-proof-${esc(o.id)}" type="file" accept="image/jpeg,image/png,image/webp" style="width:100%;font-size:12px"><button class="btn blue" style="margin-top:9px" onclick="attachWhatsAppPaymentProof('${esc(o.id)}','admin-proof-${esc(o.id)}',this)">Simpan bukti ke pesanan</button></div>`;
+   const verify=p&&status==='menunggu_verifikasi'?`<div class="actions"><button class="btn green" onclick="verifyOrderPayment('${esc(p.id)}')">Konfirmasi pembayaran diterima</button></div><div class="field"><label>Alasan penolakan pembayaran</label><select id="reject-reason-${esc(p.id)}"><option value="">Pilih alasan jika pembayaran ditolak</option><option value="Pembayaran belum masuk atau tidak dapat diverifikasi">Pembayaran belum masuk / tidak dapat diverifikasi</option><option value="Bukti pembayaran buram atau tidak terbaca">Bukti pembayaran buram / tidak terbaca</option><option value="Bukti pembayaran salah atau tidak sesuai">Bukti pembayaran salah / tidak sesuai</option><option value="Nominal pembayaran tidak sesuai">Nominal pembayaran tidak sesuai</option><option value="Lainnya">Lainnya</option></select><textarea id="reject-note-${esc(p.id)}" rows="2" placeholder="Isi keterangan tambahan jika memilih Lainnya atau perlu penjelasan..."></textarea></div><div class="actions"><button class="btn red" onclick="rejectOrderPayment('${esc(p.id)}')">Tolak pembayaran</button></div>`:'';
+   if(!p)return `<div class="notice" style="margin-top:10px">Belum ada bukti pembayaran pada pesanan ini.${uploadBox}</div>`;
+   return `<div class="item" style="background:#f8fbfe;margin-top:10px"><strong>Informasi pembayaran</strong><div class="meta">Status: <b>${esc(paymentLabel(status))}</b><br>Total tagihan: <b>${money(p.total_tagihan)}</b><br>Metode: ${esc(p.metode_pembayaran||'QRIS')}<br>Dikirim: ${dt(p.dibuat_pada)}${p.diverifikasi_pada?'<br>Diverifikasi: '+dt(p.diverifikasi_pada):''}${p.catatan_admin?'<br>Catatan admin: '+esc(p.catatan_admin):''}</div>${proof}${verify}${uploadBox}</div>`;
   };
   const isFinishedOrCancelled=o=>{const st=String(o.status||'').trim().toLowerCase();return st.includes('selesai')||st.includes('dibatalkan')||st==='batal'||st==='cancelled'||st==='canceled'||st.includes('cancel');};
   const rows=orderRows.filter(o=>!isFinishedOrCancelled(o));
@@ -818,6 +820,55 @@ async function rushHourSetStatus(orderId,status){
   await loadOrders();
  }catch(e){
   alert('Gagal memperbarui pesanan RUSH HOUR: '+(e.message||e));
+ }
+}
+
+async function attachWhatsAppPaymentProof(orderId,inputId,button){
+ const input=$(inputId),file=input?.files?.[0];
+ if(!file){alert('Pilih foto bukti pembayaran terlebih dahulu.');return;}
+ const allowed=['image/jpeg','image/png','image/webp'];
+ if(!allowed.includes(file.type)){alert('Format bukti harus JPG, PNG, atau WEBP.');return;}
+ if(file.size>10*1024*1024){alert('Ukuran foto maksimal 10 MB.');return;}
+ const order=orderRows.find(o=>String(o.id)===String(orderId));
+ if(!order){alert('Pesanan tidak ditemukan. Muat ulang daftar pesanan.');return;}
+ const orderStatus=String(order.status||'').trim().toLowerCase();
+ if(!['mitra ditugaskan','berhasil mendapatkan mitra'].includes(orderStatus)){
+  alert('Bukti hanya dapat ditambahkan untuk pesanan yang sudah mendapatkan mitra dan belum masuk tahap pekerjaan.');return;
+ }
+ const amount=Number(order.harga_jasa||0);
+ if(!Number.isFinite(amount)||amount<=0){alert('Total tagihan pesanan tidak valid. Bukti tidak disimpan.');return;}
+ const oldText=button?.textContent;
+ if(button){button.disabled=true;button.textContent='Menyimpan bukti...';}
+ let uploadedPath=null;
+ try{
+  const {data:{user},error:userError}=await db.auth.getUser();
+  if(userError)throw userError;
+  if(!user?.id)throw new Error('Sesi Admin JOS tidak ditemukan. Silakan login ulang.');
+  const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+  const safeName='wa-'+Date.now()+'-'+Math.random().toString(36).slice(2,9)+'.'+ext;
+  uploadedPath='admin/'+user.id+'/'+order.id+'/'+safeName;
+  const {error:uploadError}=await db.storage.from('payment-proofs').upload(uploadedPath,file,{contentType:file.type,cacheControl:'3600',upsert:false});
+  if(uploadError)throw uploadError;
+  const {data:existing,error:readError}=await db.from('jos_order_payments').select('id,status_pembayaran').eq('order_id',String(order.id)).order('dibuat_pada',{ascending:false}).limit(1);
+  if(readError)throw readError;
+  const current=existing?.[0];
+  if(current?.status_pembayaran==='diterima')throw new Error('Pembayaran pesanan ini sudah terverifikasi. Bukti lama tidak akan ditimpa.');
+  const paymentData={bukti_pembayaran:uploadedPath,status_pembayaran:'menunggu_verifikasi',total_tagihan:amount,metode_pembayaran:'QRIS',catatan_admin:null,diverifikasi_oleh:null,diverifikasi_pada:null};
+  let saveError;
+  if(current){
+   ({error:saveError}=await db.from('jos_order_payments').update(paymentData).eq('id',String(current.id)));
+  }else{
+   ({error:saveError}=await db.from('jos_order_payments').insert({order_id:String(order.id),customer_id:order.customer_id,...paymentData}));
+  }
+  if(saveError)throw saveError;
+  alert('Bukti pembayaran berhasil disimpan dan terhubung ke pesanan '+(order.kode_order||order.id)+'. Sekarang Admin dapat memeriksa bukti lalu menekan Konfirmasi pembayaran diterima.');
+  input.value='';
+  await loadOrders();
+ }catch(e){
+  if(uploadedPath){try{await db.storage.from('payment-proofs').remove([uploadedPath]);}catch(_){}}
+  alert('Gagal menyimpan bukti pembayaran: '+(e.message||e));
+ }finally{
+  if(button){button.disabled=false;button.textContent=oldText||'Simpan bukti ke pesanan';}
  }
 }
 
