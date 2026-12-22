@@ -993,7 +993,7 @@ function adminEvidenceForStep(evidenceRows,stepIndex){
  return rows.length?adminOrderEvidenceHtml(rows):'';
 }
 async function renderMitraFeePayoutPanel(o){
- const [claimResult,payoutResult]=await Promise.all([db.from('jos_order_mitra').select('mitra_id,is_coordinator').eq('order_id',String(o.id)),db.from('jos_mitra_fee_payouts').select('mitra_id,amount,transfer_reference,paid_at').eq('order_id',String(o.id))]);
+ const [claimResult,payoutResult]=await Promise.all([db.from('jos_order_mitra').select('mitra_id,is_coordinator').in('order_id',[String(o.id),String(o.kode_order||'')]),db.from('jos_mitra_fee_payouts').select('mitra_id,amount,transfer_reference,paid_at').eq('order_id',String(o.id))]);
  if(claimResult.error)throw claimResult.error;if(payoutResult.error)throw payoutResult.error;
  let claims=claimResult.data||[];if(!claims.length&&(o.partner_id||o.koordinator_id))claims=[{mitra_id:o.partner_id||o.koordinator_id}];
  const ids=[...new Set(claims.map(x=>x.mitra_id).filter(Boolean))];if(!ids.length)return '<h3 style="font-size:15px;margin:18px 0 8px">Pembayaran fee mitra</h3><div class="sub">Belum ada mitra yang tercatat pada pesanan ini.</div>';
@@ -1038,13 +1038,13 @@ async function openAdminOrderDetail(id){
    paymentProof=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Bukti pembayaran" style="display:block;width:min(100%,230px);max-height:190px;object-fit:contain;border:1px solid var(--line);border-radius:9px;margin-top:8px"><span>Buka bukti pembayaran</span></a>`:'<div class="sub">Bukti pembayaran tersimpan tetapi tautan foto tidak dapat dibuat.</div>';
   }else paymentProof='<div class="sub">Belum ada bukti pembayaran.</div>';
   const payoutPanel=await renderMitraFeePayoutPanel(o);
-  const hasCompletedProof=evidenceRows.some(ev=>String(ev.tahap||'').toLowerCase().includes('selesai'));
-  const adminCompletionPanel=awaitingCustomer&&!cancelled&&hasCompletedProof
-   ?'<div class="item" style="margin-top:14px;background:#f2f8ff"><b>Konfirmasi penyelesaian oleh Admin</b><p class="sub">Mitra sudah mengunggah bukti selesai, tetapi pelanggan belum mengonfirmasi. Periksa bukti terlebih dahulu sebelum menutup pesanan.</p><button class="btn green" onclick="adminCompleteOrderAfterMitra(\''+esc(o.id)+'\',\''+esc(o.kode_order||o.id)+'\')">Selesaikan Pesanan sebagai Admin</button></div>'
-   :'';
-
   const ps=String(payment?.status_pembayaran||o.payment_status||'unpaid').toLowerCase(),st=String(o.status||'').toLowerCase();
   const cancelled=st.includes('batal')||st.includes('cancel'),awaitingCustomer=st.includes('menunggu konfirmasi pelanggan');
+  const hasCompletedProof=evidenceRows.some(ev=>String(ev.tahap||'').toLowerCase().includes('selesai'));
+  const adminCompletionPanel=awaitingCustomer&&!cancelled&&hasCompletedProof
+   ?'<div class="item" style="margin-top:14px;background:#f2f8ff"><b>Konfirmasi penyelesaian oleh Admin</b><p class="sub">Mitra sudah mengunggah bukti selesai, tetapi pelanggan belum mengonfirmasi. Periksa bukti terlebih dahulu sebelum menutup pesanan.</p><button class="btn green" onclick="adminCompleteOrderAfterMitra(\\''+esc(o.id)+'\\',\\''+esc(o.kode_order||o.id)+'\\')">Selesaikan Pesanan sebagai Admin</button></div>'
+   :'';
+
   const verified=ps==='diterima'||ps==='paid'||st.includes('pembayaran dikonfirmasi')||st.includes('mitra dalam perjalanan')||st.includes('menuju lokasi')||st.includes('perjalanan')||st.includes('pengerjaan')||awaitingCustomer||st==='selesai';
   const awaitingAdmin=ps==='menunggu_verifikasi',rejected=ps==='ditolak';
   const hasMitra=st.includes('mitra ditugaskan')||st.includes('berhasil mendapatkan mitra')||st.includes('mitra ditemukan')||st.includes('konfirmasi payment')||st.includes('menunggu pembayaran')||verified||awaitingAdmin||rejected;
