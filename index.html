@@ -1049,8 +1049,8 @@ async function openAdminOrderDetail(id){
   const ps=String(payment?.status_pembayaran||o.payment_status||'unpaid').toLowerCase(),st=String(o.status||'').toLowerCase();
   const cancelled=st.includes('batal')||st.includes('cancel'),awaitingCustomer=st.includes('menunggu konfirmasi pelanggan');
   const hasCompletedProof=evidenceRows.some(ev=>String(ev.tahap||'').toLowerCase().includes('selesai'));
-  const adminCompletionPanel=awaitingCustomer&&!cancelled&&hasCompletedProof
-   ?'<div class="item" style="margin-top:14px;background:#f2f8ff"><b>Konfirmasi penyelesaian oleh Admin</b><p class="sub">Mitra sudah mengunggah bukti selesai, tetapi pelanggan belum mengonfirmasi. Periksa bukti terlebih dahulu sebelum menutup pesanan.</p><button class="btn green" onclick="adminCompleteOrderAfterMitra(\''+esc(o.id)+'\',\''+esc(o.kode_order||o.id)+'\')">Selesaikan Pesanan sebagai Admin</button></div>'
+  const adminCompletionPanel=st.includes('menunggu konfirmasi')&&!cancelled
+   ?'<div class="item" style="margin-top:14px;background:#f2f8ff"><b>Konfirmasi penyelesaian oleh Admin</b><p class="sub">Pesanan menunggu konfirmasi pelanggan. Bukti selesai ditemukan: '+(hasCompletedProof?'Ya':'Belum terdeteksi')+'. Periksa bukti terlebih dahulu. Server akan memvalidasi bukti sebelum pesanan ditutup.</p><button class="btn green" onclick="adminCompleteOrderAfterMitra(\''+esc(o.id)+'\',\''+esc(o.kode_order||o.id)+'\')">Selesaikan Pesanan sebagai Admin</button></div>'
    :'';
 
   const verified=ps==='diterima'||ps==='paid'||st.includes('pembayaran dikonfirmasi')||st.includes('mitra dalam perjalanan')||st.includes('menuju lokasi')||st.includes('perjalanan')||st.includes('pengerjaan')||awaitingCustomer||st==='selesai';
