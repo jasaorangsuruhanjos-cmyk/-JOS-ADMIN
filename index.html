@@ -1045,7 +1045,13 @@ async function openAdminOrderDetail(id){
    try{const {data,error}=await db.storage.from('payment-proofs').createSignedUrl(payment.bukti_pembayaran,600);if(!error)url=data?.signedUrl||'';}catch(_){}
    paymentProof=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Bukti pembayaran" style="display:block;width:min(100%,230px);max-height:190px;object-fit:contain;border:1px solid var(--line);border-radius:9px;margin-top:8px"><span>Buka bukti pembayaran</span></a>`:'<div class="sub">Bukti pembayaran tersimpan tetapi tautan foto tidak dapat dibuat.</div>';
   }else paymentProof='<div class="sub">Belum ada bukti pembayaran.</div>';
-  const payoutPanel=await renderMitraFeePayoutPanel(o);
+  let payoutPanel='';
+  try{
+   payoutPanel=await renderMitraFeePayoutPanel(o);
+  }catch(payoutError){
+   console.error('Panel pembayaran fee mitra gagal dimuat:',payoutError);
+   payoutPanel='<h3 style="font-size:15px;margin:18px 0 8px">Pembayaran fee mitra</h3><div class="notice">Panel pembayaran fee mitra gagal dimuat. Tindakan penyelesaian pesanan tetap tersedia. Detail: '+esc(payoutError?.message||payoutError)+'</div>';
+  }
   const ps=String(payment?.status_pembayaran||o.payment_status||'unpaid').toLowerCase(),st=String(o.status||'').toLowerCase();
   const cancelled=st.includes('batal')||st.includes('cancel'),awaitingCustomer=st.includes('menunggu konfirmasi pelanggan');
   const hasCompletedProof=evidenceRows.some(ev=>String(ev.tahap||'').toLowerCase().includes('selesai'));
