@@ -755,7 +755,7 @@ async function loadOrders(){
   payments.forEach(p=>{const old=latestPayment.get(String(p.order_id));if(!old||new Date(p.dibuat_pada||0)>new Date(old.dibuat_pada||0))latestPayment.set(String(p.order_id),p);});
   const proofUrls={};
   // Buat URL hanya untuk bukti pembayaran terbaru dari pesanan yang sedang ditampilkan.
-  const visibleOrderIds=new Set(orderRows.filter(o=>!isFinishedOrCancelled(o)).map(o=>String(o.id)));
+  const visibleOrderIds=new Set(orderRows.filter(o=>{const st=String(o.status||'').trim().toLowerCase();return !(st.includes('selesai')||st.includes('dibatalkan')||st==='batal'||st==='cancelled'||st==='canceled'||st.includes('cancel'));}).map(o=>String(o.id)));
   const visibleLatestPayments=[...latestPayment.values()].filter(p=>visibleOrderIds.has(String(p.order_id))&&p.bukti_pembayaran).slice(0,40);
   await Promise.all(visibleLatestPayments.map(async p=>{try{const {data,error}=await db.storage.from('payment-proofs').createSignedUrl(p.bukti_pembayaran,300);if(!error&&data?.signedUrl)proofUrls[String(p.id)]=data.signedUrl;}catch(_){}}));
   const paymentLabel=v=>({unpaid:'Menunggu pembayaran',menunggu_verifikasi:'Menunggu verifikasi admin',diterima:'Pembayaran terverifikasi',ditolak:'Pembayaran ditolak'}[String(v||'').toLowerCase()]||v||'Belum ada pembayaran');
