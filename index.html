@@ -449,8 +449,9 @@ async function checkAdminSession(){
 
   initAdminNotifySettings();
   startAdminBookingListener();
-  await refreshAll();
-  await loadOrders();
+  // Tampilkan dashboard lebih dulu; pemuatan daftar pesanan berjalan di latar belakang.
+  refreshAll().catch(err=>console.warn('Ringkasan admin gagal dimuat:',err));
+  loadOrders().catch(err=>console.warn('Daftar pesanan gagal dimuat:',err));
 }
 
 $('loginForm').addEventListener('submit',async e=>{
@@ -736,10 +737,14 @@ async function loadOrders(){
  const box=$('orderList');
  box.textContent='Memuat pesanan dan pembayaran...';
  try{
-  const [ordersResult,paymentsResult,rushHourResult]=await Promise.all([
-   db.from('orders').select('*').order('dibuat_pada',{ascending:false}).limit(500),
-   db.from('jos_order_payments').select('*').order('dibuat_pada',{ascending:false}).limit(500),
-   fetchRushHourBridge('admin_live_orders').then(x=>({data:x.data||[],error:null})).catch(error=>({data:[],error}))
+  const [ordersResult,paymentsResult]=await Promise.all([
+   db.from('orders').select('*').order('dibuat_pada',{ascending:false}).limit(150),
+   db.from('jos_order_payments').select('*').order('dibuat_pada',{ascending:false}).limit(150)
+  ]);
+  // Data RUSH HOUR bukan syarat untuk menampilkan pesanan JOS; beri batas waktu agar tidak menggantung.
+  const rushHourResult=await Promise.race([
+   fetchRushHourBridge('admin_live_orders').then(x=>({data:x.data||[],error:null})).catch(error=>({data:[],error})),
+   new Promise(resolve=>setTimeout(()=>resolve({data:[],error:new Error('Waktu muat RUSH HOUR habis; pesanan JOS tetap ditampilkan.')}),7000))
   ]);
   if(ordersResult.error)throw ordersResult.error;
   if(paymentsResult.error)throw Error('Gagal membaca data pembayaran: '+paymentsResult.error.message);
@@ -749,7 +754,10 @@ async function loadOrders(){
   const payments=paymentsResult.data||[],latestPayment=new Map();
   payments.forEach(p=>{const old=latestPayment.get(String(p.order_id));if(!old||new Date(p.dibuat_pada||0)>new Date(old.dibuat_pada||0))latestPayment.set(String(p.order_id),p);});
   const proofUrls={};
-  await Promise.all(payments.map(async p=>{if(!p.bukti_pembayaran)return;try{const {data,error}=await db.storage.from('payment-proofs').createSignedUrl(p.bukti_pembayaran,300);if(!error&&data?.signedUrl)proofUrls[String(p.id)]=data.signedUrl;}catch(_){}}));
+  // Buat URL hanya untuk bukti pembayaran terbaru dari pesanan yang sedang ditampilkan.
+  const visibleOrderIds=new Set(orderRows.filter(o=>!isFinishedOrCancelled(o)).map(o=>String(o.id)));
+  const visibleLatestPayments=[...latestPayment.values()].filter(p=>visibleOrderIds.has(String(p.order_id))&&p.bukti_pembayaran).slice(0,40);
+  await Promise.all(visibleLatestPayments.map(async p=>{try{const {data,error}=await db.storage.from('payment-proofs').createSignedUrl(p.bukti_pembayaran,300);if(!error&&data?.signedUrl)proofUrls[String(p.id)]=data.signedUrl;}catch(_){}}));
   const paymentLabel=v=>({unpaid:'Menunggu pembayaran',menunggu_verifikasi:'Menunggu verifikasi admin',diterima:'Pembayaran terverifikasi',ditolak:'Pembayaran ditolak'}[String(v||'').toLowerCase()]||v||'Belum ada pembayaran');
   const paymentPanel=o=>{
    const p=latestPayment.get(String(o.id));
