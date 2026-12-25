@@ -817,7 +817,10 @@ if(status==='dibekukan'){return applyMitraSanction(id);}
 const labels={aktif:'mengaktifkan',ditolak:'menolak'};
 if(!confirm('Yakin '+labels[status]+' akun mitra ini?'))return;
 try{
-const {error}=await db.rpc('jos_admin_set_mitra_status',{p_mitra_id:id,p_status:status,p_catatan:null});
+const wasSuspended=mitraRows.some(m=>String(m.id)===String(id)&&String(m.status_akun||'')==='dibekukan');
+const {error}=wasSuspended&&status==='aktif'
+ ? await db.rpc('jos_admin_clear_mitra_sanction',{p_mitra_id:id})
+ : await db.rpc('jos_admin_set_mitra_status',{p_mitra_id:id,p_status:status,p_catatan:null});
 if(error)throw error;
 alert('Status mitra berhasil diperbarui.');
 await refreshAll();
