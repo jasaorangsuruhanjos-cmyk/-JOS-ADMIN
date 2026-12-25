@@ -693,7 +693,10 @@ const rows=mitraRows.filter(m=>['menunggu_persetujuan','menunggu','pending'].inc
 box.innerHTML=rows.length?rows.map(m=>`<article class="item"><div onclick="openMitraDetail('${esc(m.id)}')" style="cursor:pointer"><strong>${esc(m.nama_lengkap||'Mitra')}</strong> <span class="badge">${esc(m.status_akun||'menunggu')}</span><div class="meta">WhatsApp: ${esc(m.whatsapp||'-')}<br>Kota: ${esc(m.kota||'-')}<br><u>Ketuk profil untuk melihat data lengkap</u></div></div><div class="actions"><button class="btn green" onclick="setMitra('${esc(m.id)}','aktif')">Setujui / Aktifkan</button><button class="btn red" onclick="setMitra('${esc(m.id)}','ditolak')">Tolak pendaftaran</button></div></article>`).join(''):'<div class="empty">Tidak ada pendaftaran mitra yang menunggu.</div>';
 }else{
 const rows=mitraRows.filter(m=>String(m.status_akun||'').toLowerCase()==='aktif');
-box.innerHTML=rows.length?rows.map(m=>`<article class="item"><div onclick="openMitraDetail('${esc(m.id)}')" style="cursor:pointer"><strong>${esc(m.nama_lengkap||'Mitra')}</strong> <span class="badge green">Aktif</span><div class="meta">WhatsApp: ${esc(m.whatsapp||'-')}<br>Kota: ${esc(m.kota||'-')}<br><u>Ketuk profil untuk melihat data lengkap</u></div></div><div class="actions"><button class="btn gray" onclick="openMitraDetail('${esc(m.id)}');setTimeout(showMitraEdit,80)">Edit Profil</button><button class="btn red" onclick="setMitra('${esc(m.id)}','dibekukan')">Nonaktifkan Akun</button></div></article>`).join(''):'<div class="empty">Belum ada mitra aktif.</div>';
+const suspended=mitraRows.filter(m=>String(m.status_akun||'').toLowerCase()==='dibekukan');
+const activeHtml=rows.map(m=>`<article class="item"><div onclick="openMitraDetail('${esc(m.id)}')" style="cursor:pointer"><strong>${esc(m.nama_lengkap||'Mitra')}</strong> <span class="badge green">Aktif</span><div class="meta">WhatsApp: ${esc(m.whatsapp||'-')}<br>Kota: ${esc(m.kota||'-')}<br><u>Ketuk profil untuk melihat data lengkap</u></div></div><div class="actions"><button class="btn gray" onclick="openMitraDetail('${esc(m.id)}');setTimeout(showMitraEdit,80)">Edit Profil</button><button class="btn red" onclick="setMitra('${esc(m.id)}','dibekukan')">Nonaktifkan / Beri Sanksi</button></div></article>`).join('');
+const suspendedHtml=suspended.map(m=>`<article class="item"><div onclick="openMitraDetail('${esc(m.id)}')" style="cursor:pointer"><strong>${esc(m.nama_lengkap||'Mitra')}</strong> <span class="badge red">${m.jenis_sanksi==='putus_mitra'?'Putus Mitra / PM':'Nonaktif'}</span><div class="meta">Alasan: ${esc(m.alasan_sanksi||m.catatan_admin||'-')}<br>Berakhir: ${m.nonaktif_sampai?new Date(m.nonaktif_sampai).toLocaleString('id-ID'):'Permanen / tidak ditentukan'}</div></div><div class="actions"><button class="btn green" onclick="setMitra('${esc(m.id)}','aktif')">Aktifkan kembali</button><button class="btn red" onclick="setMitra('${esc(m.id)}','dibekukan')">Ubah sanksi</button></div></article>`).join('');
+box.innerHTML=(activeHtml||'<div class="empty">Belum ada mitra aktif.</div>')+(suspendedHtml?'<h3 style="margin:18px 0 8px">Mitra Nonaktif / Putus Mitra</h3>'+suspendedHtml:'');
 }
 }catch(e){box.innerHTML=`<div class="notice">Gagal memuat data mitra: ${esc(e.message)}</div>`;}
 }
@@ -810,7 +813,8 @@ async function saveMitraProfile(e){
  finally{btn.disabled=false;btn.textContent='Simpan perubahan';}
 }
 async function setMitra(id,status){
-const labels={aktif:'menyetujui/mengaktifkan',ditolak:'menolak',dibekukan:'menonaktifkan'};
+if(status==='dibekukan'){return applyMitraSanction(id);}
+const labels={aktif:'mengaktifkan',ditolak:'menolak'};
 if(!confirm('Yakin '+labels[status]+' akun mitra ini?'))return;
 try{
 const {error}=await db.rpc('jos_admin_set_mitra_status',{p_mitra_id:id,p_status:status,p_catatan:null});
@@ -821,6 +825,45 @@ const which=document.querySelector('[data-manage].active')?.dataset.manage||'app
 if(which==='assign')await loadAssignments();else await loadMitra();
 if(activeMitraDetail&&String(activeMitraDetail.id)===String(id))closeMitraDetail();
 }catch(e){alert('Gagal memperbarui status mitra: '+e.message);}
+}
+async function applyMitraSanction(id){
+const duration=prompt('Pilih masa nonaktif:\n1 = 1 hari\n2 = 1 minggu\n3 = 1 bulan\n4 = Putus Mitra / PM');
+const durationMap={'1':'1_hari','2':'1_minggu','3':'1_bulan','4':'putus_mitra'};
+if(!durationMap[duration])return;
+const reasons=[
+'Melanggar kode etik',
+'Melakukan tindak pidana',
+'Kecurangan transaksi / mengajak pelanggan booking offline',
+'Pelanggaran pelayanan / tidak menjalankan pekerjaan',
+'Pelanggaran keselamatan',
+'Alasan lainnya'
+];
+const reasonChoice=prompt('Pilih alasan sanksi:\n'+reasons.map((x,i)=>(i+1)+' = '+x).join('\n'));
+const reason=reasons[Number(reasonChoice)-1];
+if(!reason)return;
+const notes=prompt('Catatan/bukti pendukung (opsional). Untuk alasan lainnya, jelaskan di sini:')||'';
+if(reason==='Alasan lainnya'&&!notes.trim()){alert('Mohon jelaskan alasan lainnya.');return;}
+const durationLabel={'1_hari':'1 hari','1_minggu':'1 minggu','1_bulan':'1 bulan','putus_mitra':'Putus Mitra / PM'}[durationMap[duration]];
+if(!confirm('Terapkan sanksi '+durationLabel+' kepada mitra ini?\nAlasan: '+reason+'\n'+notes))return;
+try{
+const {error}=await db.rpc('jos_admin_apply_mitra_sanction',{p_mitra_id:id,p_duration:durationMap[duration],p_reason:reason,p_notes:notes});
+if(error)throw error;
+alert('Sanksi berhasil diterapkan. '+(durationMap[duration]==='putus_mitra'?'Status Putus Mitra tersimpan.':'Akun dinonaktifkan dan akan aktif kembali otomatis setelah masa sanksi berakhir.'));
+await refreshAll();await loadMitra();
+if(activeMitraDetail&&String(activeMitraDetail.id)===String(id))closeMitraDetail();
+}catch(e){alert('Gagal menerapkan sanksi: '+e.message);}
+}
+async function removeMitraFromOrder(orderId,mitraId,mitraName){
+const reason=prompt('Alasan pembatalan mitra '+mitraName+' dari pesanan ini (wajib):');
+if(reason===null)return;
+if(!reason.trim()){alert('Alasan pembatalan wajib diisi.');return;}
+if(!confirm('Batalkan mitra '+mitraName+' dari pesanan ini? Pesanan akan tersedia kembali sesuai jumlah mitra yang masih bergabung.'))return;
+try{
+const {error}=await db.rpc('jos_admin_remove_mitra_from_order',{p_order_id:String(orderId),p_mitra_id:mitraId,p_reason:reason.trim()});
+if(error)throw error;
+alert('Mitra berhasil dibatalkan dari pesanan. Pesanan telah diperbarui dan dapat diambil mitra lain.');
+await Promise.all([loadAssignments(),loadOrders()]);
+}catch(e){alert('Gagal membatalkan mitra: '+e.message);}
 }
 function closeMitraDetail(){$('mitraDetailModal').classList.add('hidden');activeMitraDetail=null;}
 
@@ -1240,7 +1283,7 @@ async function loadAssignments(){
    const joined=members.length,full=joined===quota;
    const coordinator=members.find(m=>m.is_coordinator);
    const currentCoordinator=coordinator?profileMap.get(String(coordinator.mitra_id)):null;
-   const memberList=members.length?members.map((m,i)=>{const p=profileMap.get(String(m.mitra_id));return `<div class="meta" style="padding:7px 0;border-top:1px solid var(--line)"><b>${i+1}. ${esc(p?.nama_lengkap||'Profil mitra tidak ditemukan')}</b> • ${esc(p?.whatsapp||'-')} ${m.is_coordinator?'<span class="badge green">Koordinator</span>':''}${p?.status_akun!=='aktif'?'<span class="badge">Akun tidak aktif</span>':''}</div>`;}).join(''):'<div class="notice">Belum ada mitra yang mengklaim pesanan ini.</div>';
+   const memberList=members.length?members.map((m,i)=>{const p=profileMap.get(String(m.mitra_id));return `<div class="meta" style="padding:7px 0;border-top:1px solid var(--line)"><b>${i+1}. ${esc(p?.nama_lengkap||'Profil mitra tidak ditemukan')}</b> • ${esc(p?.whatsapp||'-')} ${m.is_coordinator?'<span class="badge green">Koordinator</span>':''}${p?.status_akun!=='aktif'?'<span class="badge">Akun tidak aktif</span>':''}<div class="actions" style="margin-top:6px"><button class="btn red" onclick="removeMitraFromOrder('${esc(o.id)}','${esc(m.mitra_id)}','${esc(p?.nama_lengkap||'Mitra')}')">Batalkan mitra ini</button></div></div>`;}).join(''):'<div class="notice">Belum ada mitra yang mengklaim pesanan ini.</div>';
    const options=members.map(m=>{const p=profileMap.get(String(m.mitra_id));return p?`<option value="${esc(p.id)}" ${String(p.id)===String(currentCoordinator?.id||'')?'selected':''}>${esc(p.nama_lengkap)} • ${esc(p.whatsapp)}</option>`:'';}).join('');
    const action=quota===1&&joined===1?`<div class="notice" style="margin-top:10px">Koordinator otomatis: satu-satunya mitra yang bergabung. Tidak perlu penetapan Admin JOS.</div>`:full?`<div class="field"><label>Pilih koordinator dari anggota yang sudah bergabung</label><select id="coord-${esc(o.id)}"><option value="">Pilih satu koordinator</option>${options}</select></div><div class="actions"><button class="btn" onclick="assignMitra('${esc(o.id)}')">${currentCoordinator?'Perbarui koordinator':'Tetapkan koordinator'}</button></div>`:`<div class="notice warn">Menunggu anggota lengkap: ${joined}/${quota}. Pilihan koordinator dibuka setelah kuota terpenuhi.</div>`;
    return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">${esc(o.status||'')}</span><div class="meta" style="margin:8px 0">Pelanggan: ${esc(o.nama_pelanggan||'-')}<br>Kuota mitra: <b>${quota}</b> • Sudah bergabung: <b>${joined}/${quota}</b><br>Pembayaran: <b>${String(o.payment_status||'unpaid').toLowerCase()==='paid'?'Lunas':'Belum lunas'}</b><br>Koordinator: <b>${quota===1&&joined===1?esc(profileMap.get(String(members[0].mitra_id))?.nama_lengkap||'Mitra tunggal (otomatis)'):esc(currentCoordinator?.nama_lengkap||'Belum ditetapkan')}</b></div><div style="margin:8px 0"><b style="font-size:12px">Daftar mitra yang mengklaim</b>${memberList}</div>${action}</article>`;
