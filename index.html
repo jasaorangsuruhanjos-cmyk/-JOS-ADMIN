@@ -139,7 +139,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 .headrow{align-items:center}
 .header-notification{display:none;width:44px;height:44px;flex:0 0 44px;border:1px solid #ffffff70;border-radius:14px;background:#ffffff20;color:#fff;font-size:22px;place-items:center;cursor:pointer;box-shadow:0 3px 12px #00335a30}
 .header-notification:active{transform:scale(.96)}
-.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch;gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-content:stretch;gap:4px;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
 .nav button{font-size:11px;padding:6px 3px;gap:4px}
 .nav button .navicon{font-size:25px}
 .account-more-menu{margin-top:12px}
@@ -186,6 +186,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <div class="nav">
 <button class="active" data-tab="orders"><span class="navicon">📥</span>Pesanan Masuk</button>
 <button data-tab="history"><span class="navicon">🕘</span>Riwayat</button>
+<button data-tab="manage"><span class="navicon">🤝</span>Kelola Mitra</button>
 <button data-tab="reports"><span class="navicon">📈</span>Laporan</button>
 <button data-tab="account"><span class="navicon">👤</span>Akun</button>
 </div>
@@ -328,9 +329,8 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 </div>
 <div class="card account-more-menu">
 <div class="title">Menu Lainnya</div>
-<p class="sub">Semua menu pengelolaan JOS tersedia di sini.</p>
+<p class="sub">Menu pengelolaan tambahan tersedia di sini.</p>
 <div class="account-menu-grid">
-<button type="button" data-tab="manage"><span>🤝</span><strong>Kelola Mitra</strong><small>Akun, pendaftaran, dan penugasan</small></button>
 <button type="button" data-tab="affiliate"><span>💸</span><strong>Affiliate</strong><small>Persetujuan dan pengelolaan affiliate</small></button>
 </div>
 </div>
