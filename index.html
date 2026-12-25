@@ -299,6 +299,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
  <div class="field hidden" id="manualNoticeRecipientWrap"><label id="manualNoticeRecipientLabel">Pilih akun penerima</label><select id="manualNoticeRecipient"><option value="">Memuat akun...</option></select></div>
  <div class="field"><label>Judul notifikasi</label><input id="manualNoticeTitle" maxlength="100" placeholder="Contoh: Informasi layanan JOS"></div>
  <div class="field"><label>Isi pesan</label><textarea id="manualNoticeBody" rows="5" maxlength="2000" placeholder="Tulis informasi yang ingin disampaikan..."></textarea></div>
+ <div class="field"><label>Foto notifikasi (opsional)</label><input id="manualNoticeImage" type="file" accept="image/jpeg,image/png,image/webp"><small class="sub">Format JPG, PNG, atau WEBP. Maksimal 5 MB.</small><div id="manualNoticeImagePreview" class="hidden" style="margin-top:10px"><img id="manualNoticeImagePreviewImg" alt="Pratinjau foto notifikasi" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;border:1px solid var(--line)"><button type="button" class="btn gray" id="manualNoticeImageRemove" style="margin-top:8px">Hapus foto</button></div></div>
  <div class="notice">Pesan akan masuk ke riwayat notifikasi di akun penerima. Periksa kembali isi pesan sebelum mengirim.</div>
  <div class="actions"><button class="btn" id="manualNoticeSend">Kirim Notifikasi</button></div>
  <div id="manualNoticeMsg" class="msg" aria-live="polite"></div>
@@ -546,24 +547,54 @@ function setManualNoticeMsg(message,bad=false){
  const el=$('manualNoticeMsg');if(!el)return;
  el.textContent=message;el.classList.toggle('err',!!bad);
 }
+let manualNoticeImageObjectUrl=null;
+function clearManualNoticeImage(){
+ const input=$('manualNoticeImage');if(input)input.value='';
+ if(manualNoticeImageObjectUrl){URL.revokeObjectURL(manualNoticeImageObjectUrl);manualNoticeImageObjectUrl=null;}
+ $('manualNoticeImagePreview')?.classList.add('hidden');
+}
+function previewManualNoticeImage(){
+ const input=$('manualNoticeImage'),file=input?.files?.[0];
+ if(manualNoticeImageObjectUrl){URL.revokeObjectURL(manualNoticeImageObjectUrl);manualNoticeImageObjectUrl=null;}
+ if(!file){$('manualNoticeImagePreview')?.classList.add('hidden');return;}
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){
+  alert('Foto harus JPG, PNG, atau WEBP dan maksimal 5 MB.');input.value='';$('manualNoticeImagePreview')?.classList.add('hidden');return;
+ }
+ manualNoticeImageObjectUrl=URL.createObjectURL(file);
+ $('manualNoticeImagePreviewImg').src=manualNoticeImageObjectUrl;
+ $('manualNoticeImagePreview').classList.remove('hidden');
+}
+$('manualNoticeImage')?.addEventListener('change',previewManualNoticeImage);
+$('manualNoticeImageRemove')?.addEventListener('click',clearManualNoticeImage);
 async function sendManualNotification(){
  const btn=$('manualNoticeSend');if(!btn)return;
  const audience=$('manualNoticeAudience').value;
  const title=$('manualNoticeTitle').value.trim();
  const body=$('manualNoticeBody').value.trim();
  const recipientId=$('manualNoticeRecipient')?.value||null;
+ const imageFile=$('manualNoticeImage')?.files?.[0]||null;
  if(['customer','single_mitra'].includes(audience)&&!recipientId){setManualNoticeMsg('Pilih akun penerima terlebih dahulu.',true);return;}
  if(!title||!body){setManualNoticeMsg('Judul dan isi pesan wajib diisi.',true);return;}
  if(!confirm('Kirim notifikasi ini kepada '+({customers:'semua pelanggan JOS',mitra:'semua mitra JOS aktif',both:'semua pelanggan dan mitra JOS aktif'}[audience]||'penerima')+'?'))return;
  btn.disabled=true;btn.textContent='Mengirim...';setManualNoticeMsg('Sedang mengirim notifikasi...');
  try{
+  let imageUrl=null;
+  if(imageFile){
+   const ext=imageFile.type==='image/png'?'png':imageFile.type==='image/webp'?'webp':'jpg';
+   const path='broadcast/'+Date.now()+'-'+crypto.randomUUID()+'.'+ext;
+   const {error:uploadError}=await db.storage.from('jos-admin-notification-media').upload(path,imageFile,{contentType:imageFile.type,upsert:false});
+   if(uploadError)throw uploadError;
+   const {data:publicData}=db.storage.from('jos-admin-notification-media').getPublicUrl(path);
+   imageUrl=publicData?.publicUrl||null;
+   if(!imageUrl)throw new Error('URL foto gagal dibuat.');
+  }
   const {data,error}=await db.rpc('jos_admin_send_manual_notification',{
-   p_audience:audience,p_title:title,p_body:body,p_recipient_id:recipientId,p_environment:'production'
+   p_audience:audience,p_title:title,p_body:body,p_recipient_id:recipientId,p_environment:'production',p_image_url:imageUrl
   });
   if(error)throw error;
   if(!data?.success)throw new Error(data?.message||'Server belum mengonfirmasi pengiriman.');
   setManualNoticeMsg('Berhasil dikirim. Pelanggan: '+(data.customers_sent||0)+' akun; Mitra: '+(data.mitra_sent||0)+' akun.');
-  $('manualNoticeTitle').value='';$('manualNoticeBody').value='';
+  $('manualNoticeTitle').value='';$('manualNoticeBody').value='';clearManualNoticeImage();
   await loadManualNotificationHistory();
  }catch(e){setManualNoticeMsg('Gagal mengirim: '+(e.message||'Kesalahan tidak diketahui'),true);}
  finally{btn.disabled=false;btn.textContent='Kirim Notifikasi';}
