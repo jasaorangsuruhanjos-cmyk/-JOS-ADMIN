@@ -304,7 +304,9 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
  <div class="meta">Garis kunjungan halaman dan klik per hari.</div>
 </div>
 <div class="card"><div class="title">Halaman paling banyak dikunjungi</div><div id="analyticsTopPages" class="sub">Memuat...</div></div>
-<div class="card"><div class="title">Sumber kunjungan</div><div id="analyticsSources" class="sub">Memuat...</div></div>
+<div class="card"><div class="title">Sumber kunjungan</div><p class="sub">Asal trafik berdasarkan UTM dan domain perujuk. Kunjungan langsung ditampilkan terpisah.</p><div id="analyticsSources" class="sub">Memuat...</div></div>
+<div class="card"><div class="title">Perangkat pengunjung</div><div id="analyticsDevices" class="sub">Memuat...</div></div>
+<div class="card"><div class="title">Klik paling banyak</div><div id="analyticsTopClicks" class="sub">Memuat...</div></div>
 </section>
 
 <section id="tab-notifications" class="tab hidden">
@@ -678,7 +680,7 @@ async function loadWebsiteAnalytics(){
  const days=Number($('analyticsRange')?.value||30),since=new Date(Date.now()-days*86400000).toISOString();
  try{
   const [events,profiles,orders]=await Promise.all([
-   db.from('jos_website_analytics').select('event_type,page_path,event_label,referrer,device_type,visitor_id,created_at').gte('created_at',since).order('created_at',{ascending:true}).limit(10000),
+   db.from('jos_website_analytics').select('event_type,page_path,event_label,referrer,device_type,visitor_id,traffic_source,traffic_medium,traffic_campaign,browser_name,os_name,created_at').gte('created_at',since).order('created_at',{ascending:true}).limit(10000),
    db.from('profiles').select('id',{count:'exact',head:true}).gte('created_at',since),
    db.from('orders').select('id',{count:'exact',head:true}).eq('source_app','JOS').gte('dibuat_pada',since)
   ]);
@@ -699,8 +701,12 @@ async function loadWebsiteAnalytics(){
   drawWebsiteAnalytics([...map.values()],days);
   const top=new Map();views.forEach(x=>top.set(x.page_path,(top.get(x.page_path)||0)+1));
   $('analyticsTopPages').innerHTML=[...top.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([p,n])=>'<div class="item"><strong>'+esc(p)+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data kunjungan.';
-  const sources=new Map();views.forEach(x=>{let s='Langsung / tidak diketahui';try{if(x.referrer)s=new URL(x.referrer).hostname;}catch(_){ }sources.set(s,(sources.get(s)||0)+1);});
-  $('analyticsSources').innerHTML=[...sources.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([s,n])=>'<div class="item"><strong>'+esc(s)+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data sumber kunjungan.';
+  const sources=new Map();views.forEach(x=>{const s=x.traffic_source||(()=>{try{return x.referrer?new URL(x.referrer).hostname:'Langsung / tidak diketahui';}catch(_){return 'Langsung / tidak diketahui';}})();sources.set(s,(sources.get(s)||0)+1);});
+  $('analyticsSources').innerHTML=[...sources.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([s,n])=>'<div class="item"><strong>'+esc(s)+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data sumber kunjungan.';
+  const devices=new Map();views.forEach(x=>{const d=x.device_type||'unknown';devices.set(d,(devices.get(d)||0)+1);});
+  $('analyticsDevices').innerHTML=[...devices.entries()].sort((a,b)=>b[1]-a[1]).map(([d,n])=>'<div class="item"><strong>'+esc(({mobile:'HP',tablet:'Tablet',desktop:'Komputer',unknown:'Tidak diketahui'}[d]||d))+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data perangkat.';
+  const topClicks=new Map();clicks.forEach(x=>{const label=x.event_label||'Klik tanpa label';topClicks.set(label,(topClicks.get(label)||0)+1);});
+  $('analyticsTopClicks').innerHTML=[...topClicks.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([s,n])=>'<div class="item"><strong>'+esc(s)+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data klik.';
   note.textContent='Data diperbarui '+new Date().toLocaleString('id-ID')+'. Pengunjung unik dihitung dari ID browser yang tercatat.';
  }catch(e){
   note.textContent='Analitik belum dapat dimuat: '+(e.message||'Periksa koneksi dan hak akses admin.');
