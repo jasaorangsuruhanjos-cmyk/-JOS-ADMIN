@@ -185,6 +185,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <main id="adminApp" class="wrap hidden">
 <div class="nav">
 <button class="active" data-tab="orders"><span class="navicon">📥</span>Pesanan Masuk</button>
+<button data-tab="analytics"><span class="navicon">📊</span>Analitik</button>
 <button data-tab="history"><span class="navicon">🕘</span>Riwayat</button>
 <button data-tab="manage"><span class="navicon">🤝</span>Kelola Mitra</button>
 <button data-tab="reports"><span class="navicon">📈</span>Laporan</button>
@@ -281,6 +282,30 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <div id="rhReportList"></div>
 </div>
 </div>
+</section>
+
+<section id="tab-analytics" class="tab hidden">
+<div class="card">
+ <div class="title">Analitik Website JOS</div>
+ <p class="sub">Pantau kunjungan, klik, pendaftaran pelanggan, dan pesanan JOS. Data kunjungan/klik mulai tercatat setelah pelacak website dipasang.</p>
+ <div class="field"><label>Rentang waktu</label><select id="analyticsRange"><option value="7">7 hari terakhir</option><option value="30" selected>30 hari terakhir</option><option value="90">90 hari terakhir</option></select></div>
+ <div id="analyticsMessage" class="sub" aria-live="polite">Memuat analitik...</div>
+ <div class="account-menu-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  <div class="item"><small class="sub">Pengunjung unik</small><div id="analyticsVisitors" style="font-size:25px;font-weight:900">—</div></div>
+  <div class="item"><small class="sub">Kunjungan halaman</small><div id="analyticsViews" style="font-size:25px;font-weight:900">—</div></div>
+  <div class="item"><small class="sub">Klik tercatat</small><div id="analyticsClicks" style="font-size:25px;font-weight:900">—</div></div>
+  <div class="item"><small class="sub">Pelanggan terdaftar</small><div id="analyticsRegistrations" style="font-size:25px;font-weight:900">—</div></div>
+  <div class="item"><small class="sub">Pesanan JOS</small><div id="analyticsOrders" style="font-size:25px;font-weight:900">—</div></div>
+  <div class="item"><small class="sub">Rasio kunjungan ke pesanan</small><div id="analyticsConversion" style="font-size:25px;font-weight:900">—</div></div>
+ </div>
+</div>
+<div class="card">
+ <div class="title">Grafik aktivitas website</div>
+ <canvas id="analyticsChart" height="210" style="width:100%;height:210px;display:block"></canvas>
+ <div class="meta">Garis kunjungan halaman dan klik per hari.</div>
+</div>
+<div class="card"><div class="title">Halaman paling banyak dikunjungi</div><div id="analyticsTopPages" class="sub">Memuat...</div></div>
+<div class="card"><div class="title">Sumber kunjungan</div><div id="analyticsSources" class="sub">Memuat...</div></div>
 </section>
 
 <section id="tab-notifications" class="tab hidden">
@@ -629,6 +654,61 @@ async function loadManualNotificationHistory(){
 }
 $('manualNoticeSend')?.addEventListener('click',sendManualNotification);
 
+
+// ANALITIK WEBSITE JOS — hanya dapat dibaca akun Admin yang lolos pemeriksaan jos_admin_users.
+let analyticsLastPayload=null;
+function analyticsDateKey(d){return d.toLocaleDateString('en-CA');}
+function drawWebsiteAnalytics(rows,days){
+ const canvas=$('analyticsChart');if(!canvas)return;
+ const width=Math.max(300,canvas.clientWidth||300),height=210,ratio=window.devicePixelRatio||1;
+ canvas.width=width*ratio;canvas.height=height*ratio;
+ const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.clearRect(0,0,width,height);
+ const pad={l:30,r:10,t:14,b:28},cw=width-pad.l-pad.r,ch=height-pad.t-pad.b;
+ const max=Math.max(1,...rows.map(x=>Math.max(x.views,x.clicks)));
+ ctx.strokeStyle='#e5edf5';ctx.lineWidth=1;
+ for(let n=0;n<=4;n++){const y=pad.t+ch*n/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(width-pad.r,y);ctx.stroke();ctx.fillStyle='#718096';ctx.font='10px Arial';ctx.fillText(String(Math.round(max*(4-n)/4)),3,y+3);}
+ const line=(key,color)=>{ctx.beginPath();rows.forEach((x,i)=>{const px=pad.l+(rows.length<=1?0:i*cw/(rows.length-1)),py=pad.t+ch-(x[key]/max)*ch;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.stroke();};
+ line('views','#0872c5');line('clicks','#16a36a');
+ ctx.fillStyle='#718096';ctx.font='10px Arial';
+ [0,Math.floor((days-1)/2),days-1].forEach(i=>{if(rows[i])ctx.fillText(rows[i].day.slice(5),pad.l+i*cw/(rows.length-1||1)-12,height-7);});
+}
+async function loadWebsiteAnalytics(){
+ const note=$('analyticsMessage');if(!note)return;
+ note.textContent='Memuat data analitik...';
+ const days=Number($('analyticsRange')?.value||30),since=new Date(Date.now()-days*86400000).toISOString();
+ try{
+  const [events,profiles,orders]=await Promise.all([
+   db.from('jos_website_analytics').select('event_type,page_path,event_label,referrer,device_type,visitor_id,created_at').gte('created_at',since).order('created_at',{ascending:true}).limit(10000),
+   db.from('profiles').select('id',{count:'exact',head:true}).gte('created_at',since),
+   db.from('orders').select('id',{count:'exact',head:true}).eq('source_app','JOS').gte('dibuat_pada',since)
+  ]);
+  if(events.error)throw events.error;
+  if(profiles.error)throw profiles.error;
+  if(orders.error)throw orders.error;
+  const data=events.data||[],views=data.filter(x=>x.event_type==='page_view'),clicks=data.filter(x=>x.event_type==='click');
+  const visitors=new Set(views.map(x=>x.visitor_id)).size,reg=profiles.count||0,ord=orders.count||0;
+  $('analyticsVisitors').textContent=visitors.toLocaleString('id-ID');
+  $('analyticsViews').textContent=views.length.toLocaleString('id-ID');
+  $('analyticsClicks').textContent=clicks.length.toLocaleString('id-ID');
+  $('analyticsRegistrations').textContent=reg.toLocaleString('id-ID');
+  $('analyticsOrders').textContent=ord.toLocaleString('id-ID');
+  $('analyticsConversion').textContent=(visitors?((ord/visitors)*100).toFixed(1):'0.0')+'%';
+  const map=new Map();
+  for(let i=days-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=analyticsDateKey(d);map.set(k,{day:k,views:0,clicks:0});}
+  data.forEach(x=>{const k=analyticsDateKey(new Date(x.created_at)),row=map.get(k);if(row)row[x.event_type==='page_view'?'views':'clicks']++;});
+  drawWebsiteAnalytics([...map.values()],days);
+  const top=new Map();views.forEach(x=>top.set(x.page_path,(top.get(x.page_path)||0)+1));
+  $('analyticsTopPages').innerHTML=[...top.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([p,n])=>'<div class="item"><strong>'+esc(p)+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data kunjungan.';
+  const sources=new Map();views.forEach(x=>{let s='Langsung / tidak diketahui';try{if(x.referrer)s=new URL(x.referrer).hostname;}catch(_){ }sources.set(s,(sources.get(s)||0)+1);});
+  $('analyticsSources').innerHTML=[...sources.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([s,n])=>'<div class="item"><strong>'+esc(s)+'</strong><span style="float:right">'+n.toLocaleString('id-ID')+'</span></div>').join('')||'Belum ada data sumber kunjungan.';
+  note.textContent='Data diperbarui '+new Date().toLocaleString('id-ID')+'. Pengunjung unik dihitung dari ID browser yang tercatat.';
+ }catch(e){
+  note.textContent='Analitik belum dapat dimuat: '+(e.message||'Periksa koneksi dan hak akses admin.');
+ }
+}
+$('analyticsRange')?.addEventListener('change',loadWebsiteAnalytics);
+window.addEventListener('resize',()=>{if(analyticsLastPayload)drawWebsiteAnalytics(analyticsLastPayload.rows,analyticsLastPayload.days);});
+
 function tab(name){
 document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
 document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('hidden',s.id!=='tab-'+name));
@@ -639,11 +719,13 @@ manage:['Kelola Mitra',''],
 affiliate:['Manajemen Affiliate JOS','Persetujuan pendaftaran dan pengelolaan affiliate.'],
 reports:['Laporan',''],
 notifications:['Kirim Notifikasi JOS','Kirim pengumuman ke pelanggan dan mitra JOS.'],
-account:['Akun Admin','']
+account:['Akun Admin',''],
+analytics:['Analitik Website JOS','Grafik kunjungan, klik, pendaftaran pelanggan, dan pesanan.']
 };
 $('pageHeading').textContent=titles[name][0];
 $('pageSubheading').textContent=titles[name][1];
 if(name==='history'){switchHistorySource(activeHistorySource);}
+if(name==='analytics')loadWebsiteAnalytics();
 if(name==='manage')loadMitra();
 if(name==='affiliate')loadAffiliates();
 if(name==='reports')switchReportSource(activeReportSource);
