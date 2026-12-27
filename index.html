@@ -309,6 +309,23 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <div class="card"><div class="title">Klik paling banyak</div><div id="analyticsTopClicks" class="sub">Memuat...</div></div>
 </section>
 
+<section id="tab-ratings" class="tab hidden">
+<div class="card">
+ <div class="title">⭐ Penilaian Pelanggan</div>
+ <p class="sub">Rekap bintang dan ulasan pelanggan untuk pesanan JOS yang sudah dinilai.</p>
+ <div id="adminRatingsMessage" class="sub" aria-live="polite">Memuat penilaian...</div>
+ <div id="adminRatingsSummary" class="grid" style="margin-top:12px"></div>
+</div>
+<div class="card">
+ <div class="title">Rata-rata per Mitra</div>
+ <div id="adminRatingsByMitra" class="sub">Memuat...</div>
+</div>
+<div class="card">
+ <div class="title">Ulasan Pelanggan</div>
+ <div id="adminRatingsReviews" class="sub">Memuat...</div>
+</div>
+</section>
+
 <section id="tab-notifications" class="tab hidden">
 <div class="card">
  <div class="title">Kirim Notifikasi JOS</div>
@@ -359,7 +376,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <p class="sub">Menu pengelolaan tambahan tersedia di sini.</p>
 <div class="account-menu-grid">
 <button type="button" data-tab="analytics"><span>📊</span><strong>Analitik Website</strong><small>Grafik kunjungan, klik, pendaftaran pelanggan, dan pesanan JOS</small></button>
-<button type="button" data-tab="affiliate"><span>💸</span><strong>Affiliate</strong><small>Persetujuan dan pengelolaan affiliate</small></button>
+<button type="button" data-tab="affiliate"><span>💸</span><strong>Affiliate</strong><small>Persetujuan dan pengelolaan affiliate</small></button><button type="button" data-tab="ratings"><span>⭐</span><strong>Penilaian Pelanggan</strong><small>Rating dan ulasan pelanggan untuk Mitra JOS</small></button>
 </div>
 </div>
 </div>
@@ -733,6 +750,7 @@ manage:['Kelola Mitra',''],
 affiliate:['Manajemen Affiliate JOS','Persetujuan pendaftaran dan pengelolaan affiliate.'],
 reports:['Laporan',''],
 notifications:['Kirim Notifikasi JOS','Kirim pengumuman ke pelanggan dan mitra JOS.'],
+ratings:['Penilaian Pelanggan','Pantau rata-rata bintang, jumlah penilaian, dan ulasan pelanggan JOS.'],
 account:['Akun Admin',''],
 analytics:['Analitik Website JOS','Grafik kunjungan, klik, pendaftaran pelanggan, dan pesanan.']
 };
@@ -744,6 +762,7 @@ if(name==='manage')loadMitra();
 if(name==='affiliate')loadAffiliates();
 if(name==='reports')switchReportSource(activeReportSource);
 if(name==='notifications')loadManualNotificationHistory();
+if(name==='ratings')loadCustomerRatings();
 if(name==='account'){hideAccountSettings();}
 }
 
@@ -1461,6 +1480,47 @@ $('accountSettings').classList.remove('hidden');
 function hideAccountSettings(){
 $('accountSettings').classList.add('hidden');
 $('accountOverview').classList.remove('hidden');
+}
+
+async function loadCustomerRatings(){
+ const message=$('adminRatingsMessage'),summary=$('adminRatingsSummary'),byMitra=$('adminRatingsByMitra'),reviews=$('adminRatingsReviews');
+ if(!message||!summary||!byMitra||!reviews)return;
+ message.textContent='Memuat penilaian pelanggan...';
+ summary.innerHTML='';byMitra.innerHTML='';reviews.innerHTML='';
+ try{
+  const {data:ratings,error}=await db.from('order_ratings').select('id,order_id,customer_id,rating,review,created_at').order('created_at',{ascending:false}).limit(2000);
+  if(error)throw error;
+  const rows=ratings||[];
+  const ids=[...new Set(rows.map(r=>String(r.order_id)).filter(Boolean))];
+  let orders=[];
+  if(ids.length){
+   const {data,error:orderError}=await db.from('orders').select('*').in('id',ids);
+   if(orderError)throw orderError;
+   orders=order||[];
+  }
+  const orderMap=new Map(orders.map(o=>[String(o.id),o]));
+  const avg=rows.length?rows.reduce((n,r)=>n+Number(r.rating||0),0)/rows.length:0;
+  const distribution=[1,2,3,4,5].map(n=>({n,count:rows.filter(r=>Number(r.rating)===n).length}));
+  summary.innerHTML='<div class="stat"><small>Rata-rata bintang</small><strong>'+(rows.length?avg.toFixed(2)+' / 5':'—')+'</strong></div><div class="stat"><small>Total penilaian</small><strong>'+rows.length+'</strong></div>'+distribution.map(x=>'<div class="stat"><small>'+x.n+' ⭐</small><strong>'+x.count+'</strong></div>').join('');
+  const groups=new Map();
+  rows.forEach(r=>{
+   const o=orderMap.get(String(r.order_id))||{};
+   const name=String(o.nama_mitra||o.partner_name||o.nama_koordinator||'Mitra belum tercatat');
+   const key=String(o.partner_id||o.koordinator_id||name);
+   if(!groups.has(key))groups.set(key,{name,count:0,total:0});
+   const g=groups.get(key);g.count++;g.total+=Number(r.rating||0);
+  });
+  byMitra.innerHTML=groups.size?[...groups.values()].sort((a,b)=>(b.total/b.count)-(a.total/a.count)).map(g=>'<article class="item"><strong>'+esc(g.name)+'</strong><div class="meta">⭐ '+(g.total/g.count).toFixed(2)+' / 5 · '+g.count+' penilaian</div></article>').join(''):'<div class="empty">Belum ada penilaian pelanggan.</div>';
+  reviews.innerHTML=rows.map(r=>{
+   const o=orderMap.get(String(r.order_id))||{};
+   const score=Math.max(1,Math.min(5,Number(r.rating)||0));
+   return '<article class="item"><strong>'+esc(o.nama_mitra||o.partner_name||'Mitra JOS')+' · <span style="color:#b77900">'+('★'.repeat(score))+('☆'.repeat(5-score))+'</span></strong><div class="meta">Kode pesanan: '+esc(o.kode_order||r.order_id||'-')+'<br>Layanan: '+esc(o.nama_layanan||'-')+'<br>Tanggal: '+esc(dt(r.created_at))+'</div><p style="white-space:pre-wrap;margin:8px 0 0">'+esc(r.review||'Tidak ada ulasan tertulis.')+'</p></article>';
+  }).join('')||'<div class="empty">Belum ada ulasan atau rating yang masuk.</div>';
+  message.textContent=rows.length?'Data penilaian berhasil dimuat.':'Belum ada penilaian pelanggan yang masuk.';
+ }catch(e){
+  message.textContent='Gagal memuat penilaian: '+(e.message||'Periksa koneksi dan izin admin.');
+  byMitra.innerHTML='<div class="notice">Data penilaian belum dapat ditampilkan.</div>';
+ }
 }
 
 async function loadJosReports(){
