@@ -679,12 +679,20 @@ async function loadWebsiteAnalytics(){
  note.textContent='Memuat data analitik...';
  const days=Number($('analyticsRange')?.value||30),since=new Date(Date.now()-days*86400000).toISOString();
  try{
-  const [events,profiles,orders]=await Promise.all([
+  // Ambil waktu pertama pelacakan website benar-benar mulai merekam.
+  // Pendaftaran dan pesanan sebelum waktu ini tidak boleh dianggap konversi analitik.
+  const [events,trackerStart]=await Promise.all([
    db.from('jos_website_analytics').select('event_type,page_path,event_label,referrer,device_type,visitor_id,traffic_source,traffic_medium,traffic_campaign,browser_name,os_name,created_at').gte('created_at',since).order('created_at',{ascending:true}).limit(10000),
-   db.from('profiles').select('id',{count:'exact',head:true}).gte('created_at',since),
-   db.from('orders').select('id',{count:'exact',head:true}).eq('source_app','JOS').gte('dibuat_pada',since)
+   db.from('jos_website_analytics').select('created_at').eq('event_type','page_view').order('created_at',{ascending:true}).limit(1).maybeSingle()
   ]);
   if(events.error)throw events.error;
+  if(trackerStart.error)throw trackerStart.error;
+  const trackingStartedAt=trackerStart.data?.created_at||new Date().toISOString();
+  const metricSince=new Date(Math.max(Date.parse(since),Date.parse(trackingStartedAt))).toISOString();
+  const [profiles,orders]=await Promise.all([
+   db.from('profiles').select('id',{count:'exact',head:true}).gte('created_at',metricSince),
+   db.from('orders').select('id',{count:'exact',head:true}).eq('source_app','JOS').gte('dibuat_pada',metricSince)
+  ]);
   if(profiles.error)throw profiles.error;
   if(orders.error)throw orders.error;
   const data=events.data||[],views=data.filter(x=>x.event_type==='page_view'),clicks=data.filter(x=>x.event_type==='click');
