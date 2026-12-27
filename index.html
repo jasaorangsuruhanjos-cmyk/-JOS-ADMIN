@@ -1496,7 +1496,7 @@ async function loadCustomerRatings(){
   if(ids.length){
    const {data,error:orderError}=await db.from('orders').select('*').in('id',ids);
    if(orderError)throw orderError;
-   orders=order||[];
+   orders=data||[];
   }
   const orderMap=new Map(orders.map(o=>[String(o.id),o]));
   const avg=rows.length?rows.reduce((n,r)=>n+Number(r.rating||0),0)/rows.length:0;
