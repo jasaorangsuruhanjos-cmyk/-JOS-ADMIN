@@ -854,7 +854,16 @@ const activeHtml=rows.map(m=>`<article class="item"><div onclick="openMitraDetai
 const suspendedHtml=suspended.map(m=>`<article class="item"><div onclick="openMitraDetail('${esc(m.id)}')" style="cursor:pointer"><strong>${esc(m.nama_lengkap||'Mitra')}</strong> <span class="badge red">${m.jenis_sanksi==='putus_mitra'?'Putus Mitra / PM':'Nonaktif'}</span><div class="meta">Alasan: ${esc(m.alasan_sanksi||m.catatan_admin||'-')}<br>Berakhir: ${m.nonaktif_sampai?new Date(m.nonaktif_sampai).toLocaleString('id-ID'):'Permanen / tidak ditentukan'}</div></div><div class="actions"><button class="btn green" onclick="setMitra('${esc(m.id)}','aktif')">Aktifkan kembali</button><button class="btn red" onclick="setMitra('${esc(m.id)}','dibekukan')">Ubah sanksi</button></div></article>`).join('');
 box.innerHTML=(activeHtml||'<div class="empty">Belum ada mitra aktif.</div>')+(suspendedHtml?'<h3 style="margin:18px 0 8px">Mitra Nonaktif / Putus Mitra</h3>'+suspendedHtml:'');
 }
-}catch(e){box.innerHTML=`<div class="notice">Gagal memuat data mitra: ${esc(e.message)}</div>`;}
+}catch(e){
+if(/Sesi Admin|hak akses Admin|tidak terdaftar sebagai Admin/i.test(e.message||'')){
+  await db.auth.signOut().catch(()=>{});
+  adminUser=null;
+  $('adminApp').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  msg('loginMsg',e.message||'Sesi Admin berakhir. Silakan login ulang.',true);
+}
+box.innerHTML=`<div class="notice">Gagal memuat data mitra: ${esc(e.message)}</div>`;
+}
 }
 
 async function openMitraDetail(id){
