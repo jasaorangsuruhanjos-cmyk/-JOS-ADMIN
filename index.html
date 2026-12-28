@@ -1578,9 +1578,49 @@ daily[d].count++;daily[d].gross+=v.gross;daily[d].wages+=v.wages;daily[d].admin+
 });
 const days=Object.entries(daily).sort((a,b)=>a[0].localeCompare(b[0]));
 $('reportList').innerHTML=`<h3 style="font-size:15px;margin:20px 0 8px">Rekap harian selama sebulan</h3><div style="overflow-x:auto"><table class="report-table"><thead><tr><th>Tanggal selesai</th><th>Pesanan selesai</th><th>Omset kotor</th><th>Total upah mitra</th><th>Pendapatan JOS 20%</th></tr></thead><tbody>${days.map(([d,v])=>`<tr><td>${new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'})}</td><td>${v.count}</td><td>${money(v.gross)}</td><td>${money(v.wages)}</td><td>${money(v.admin)}</td></tr>`).join('')}</tbody></table></div><h3 style="font-size:15px;margin:20px 0 8px">Rincian seluruh order bulan ini</h3>${rows.map(o=>{const v=orderValues(o);return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">${esc(o.status||'')}</span><div class="meta">${dt(o.completed_at)}<br>Pelanggan: ${esc(o.nama_pelanggan)}<br>Harga per mitra: ${money(v.perMitra)} × ${v.count} mitra = total upah ${money(v.wages)}<br>Admin JOS 20%: ${money(v.admin)}<br>Total tagihan pelanggan: ${money(v.gross)}<br>Selisih dari rumus JOS: ${money(v.difference)}${!v.valid?' • Perlu pemeriksaan data mitra/fee':''}</div></article>`;}).join('')||'<div class="empty">Belum ada order masuk pada bulan ini.</div>'}`;
+renderJosFiscalTax(totals.admin,from);
 }catch(e){
 $('reportList').innerHTML='<div class="notice">Gagal membuat laporan: '+esc(e.message)+'</div>';
 }
+}
+
+function renderJosFiscalTax(josIncome,periodStart){
+ const key='jos-fiscal-tax-'+periodStart.getFullYear()+'-'+String(periodStart.getMonth()+1).padStart(2,'0');
+ let saved={};
+ try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){saved={};}
+ const panel=document.createElement('section');
+ panel.className='card';panel.style.marginTop='18px';panel.id='josFiscalTaxPanel';
+ panel.innerHTML=`<div class="title">Perhitungan Laba Fiskal &amp; Estimasi PPh Badan</div>
+ <p class="sub">Periode ${periodStart.toLocaleDateString('id-ID',{month:'long',year:'numeric'})}. Pendapatan JOS dihitung dari admin 20% pesanan selesai. Isi biaya dan penyesuaian pajak agar estimasi lebih mendekati pembukuan.</p>
+ <div class="grid">
+  <div class="stat"><small>Pendapatan JOS (otomatis)</small><strong id="fiscalIncome">${money(josIncome)}</strong></div>
+  <div class="stat"><small>Laba sebelum koreksi fiskal</small><strong id="fiscalAccountingProfit">Rp 0</strong></div>
+  <div class="stat"><small>Penghasilan kena pajak</small><strong id="fiscalTaxableProfit">Rp 0</strong></div>
+  <div class="stat"><small>Estimasi PPh Badan</small><strong id="fiscalTaxDue">Rp 0</strong></div>
+ </div>
+ <div class="grid" style="margin-top:12px">
+  <label class="field"><span>Biaya operasional yang dapat dikurangkan (Rp)</span><input id="fiscalExpenses" type="number" min="0" step="1000" value="${Number(saved.expenses||0)}"></label>
+  <label class="field"><span>Koreksi fiskal positif / biaya tidak boleh dikurangkan (Rp)</span><input id="fiscalPositive" type="number" min="0" step="1000" value="${Number(saved.positive||0)}"></label>
+  <label class="field"><span>Koreksi fiskal negatif / pengurang fiskal (Rp)</span><input id="fiscalNegative" type="number" min="0" step="1000" value="${Number(saved.negative||0)}"></label>
+  <label class="field"><span>Kompensasi rugi fiskal tahun sebelumnya (Rp)</span><input id="fiscalLoss" type="number" min="0" step="1000" value="${Number(saved.loss||0)}"></label>
+  <label class="field"><span>Tarif estimasi PPh Badan</span><select id="fiscalRate"><option value="22">22% — tarif umum</option><option value="11">11% — fasilitas Pasal 31E (jika memenuhi syarat)</option></select></label>
+ </div>
+ <div class="notice" style="margin-top:12px">Rumus: pendapatan JOS − biaya operasional + koreksi fiskal positif − koreksi fiskal negatif − kompensasi rugi = laba fiskal. Pajak dihitung dari laba fiskal positif, bukan dari omzet kotor. Pilihan 11% hanya untuk simulasi fasilitas yang memenuhi syarat; perhitungan Pasal 31E dapat memerlukan pembagian proporsional.</div>
+ <p class="sub" id="fiscalSaveStatus">Perubahan tersimpan otomatis di perangkat ini.</p>`;
+ $('reportList').appendChild(panel);
+ const rate=$('fiscalRate');rate.value=String(saved.rate||22);
+ const ids=['fiscalExpenses','fiscalPositive','fiscalNegative','fiscalLoss','fiscalRate'];
+ const calc=()=>{
+  const val=id=>Math.max(0,Number($(id).value)||0);
+  const expenses=val('fiscalExpenses'),positive=val('fiscalPositive'),negative=val('fiscalNegative'),loss=val('fiscalLoss'),taxRate=val('fiscalRate');
+  const accounting=josIncome-expenses;
+  const taxable=Math.max(0,accounting+positive-negative-loss);
+  $('fiscalAccountingProfit').textContent=money(accounting);
+  $('fiscalTaxableProfit').textContent=money(taxable);
+  $('fiscalTaxDue').textContent=money(taxable*taxRate/100);
+  try{localStorage.setItem(key,JSON.stringify({expenses,positive,negative,loss,rate:taxRate}));$('fiscalSaveStatus').textContent='Tersimpan otomatis di perangkat ini.';}catch(e){$('fiscalSaveStatus').textContent='Penyimpanan browser tidak tersedia; catat angka sebelum meninggalkan halaman.';}
+ };
+ ids.forEach(id=>$(id).addEventListener('input',calc));calc();
 }
 
 
