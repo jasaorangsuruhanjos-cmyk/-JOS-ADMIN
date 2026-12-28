@@ -1566,7 +1566,7 @@ if(assignError)throw Error('Gagal membaca jumlah mitra yang benar-benar ditugask
 // Jumlah mitra laporan memakai penugasan nyata; jangan mengasumsikan minimal satu mitra.
 const mitraCount=o=>Number(assignedCount[String(o.id)]||0);
 const orderValues=o=>{
-const perMitra=Number(o.upah_mitra||0),count=mitraCount(o),wages=perMitra*count,isNewSplit=String(o.deskripsi||'').includes('Skema tarif: JOS_80_20_V2'),admin=wages*(isNewSplit?.25:.20),expected=wages+admin,gross=Number(o.harga_jasa||0);
+const perMitra=Number(o.upah_mitra||0),count=mitraCount(o),wages=perMitra*count,isNewSplit=String(o.deskripsi||'').includes('Skema tarif: JOS_80_20_V2'),admin=wages*(isNewSplit ? 0.25 : 0.20),expected=wages+admin,gross=Number(o.harga_jasa||0);
 return {count,perMitra,wages,admin,gross,expected,difference:gross-expected,valid:count>0&&perMitra>0&&gross>0};
 };
 const totals=rows.reduce((a,o)=>{
