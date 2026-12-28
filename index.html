@@ -1397,15 +1397,17 @@ function parseMoneyFromText(text,label){
 }
 function calculateMitraFee(o){
  const d=String(o.deskripsi||'');
- // Fee mitra adalah 100% tarif per mitra dari layanan; admin 20% ditambahkan ke tagihan pelanggan, bukan dipotong dari fee mitra.
- // Tarif eksplisit dari layanan, misalnya "Rp125.000 per mitra".
+ const count=Math.max(1,Number(o.required_mitra_count||o.jumlah_mitra_dibutuhkan||((d.match(/Jumlah mitra\s*:\s*(\d+)/i)||[])[1])||1));
+ // Harga pelanggan sudah merupakan total final; pendapatan bersih mitra adalah 80% total dibagi jumlah mitra.
+ const customerTotal=Number(o.harga_jasa??o.harga_pelanggan??o.total_tagihan);
+ if(Number.isFinite(customerTotal)&&customerTotal>0)return Math.round(customerTotal*.80/count);
+ // Cadangan untuk order manual yang belum memiliki harga_jasa: tarif yang tertulis dianggap total kotor.
  let m=d.match(/[—–-]\s*Rp\s*([0-9.]+)\s*per\s*mitra/i);
  if(!m)m=d.match(/Rp\s*([0-9.]+)\s*\/\s*mitra/i);
- if(m){const v=Number(m[1].replace(/\./g,''));if(Number.isFinite(v)&&v>=0)return v;}
- // Cadangan: subtotal dibagi jumlah mitra.
+ if(m){const v=Number(m[1].replace(/\./g,''));if(Number.isFinite(v)&&v>=0)return Math.round(v*.80);}
  const subtotal=parseMoneyFromText(d,'Subtotal');
- const count=Math.max(1,Number(o.required_mitra_count||((d.match(/Jumlah mitra\s*:\s*(\d+)/i)||[])[1])||1));
- if(subtotal!==null&&Number.isFinite(subtotal))return Math.round(subtotal/count);
+ if(subtotal!==null&&Number.isFinite(subtotal))return Math.round(subtotal*.80/count);
+ // Nilai tersimpan lama hanya dipakai jika tidak ada dasar harga kotor yang bisa dihitung.
  if(o.upah_mitra!==null&&o.upah_mitra!==undefined&&Number.isFinite(Number(o.upah_mitra)))return Number(o.upah_mitra);
  return null;
 }
@@ -1560,7 +1562,7 @@ if(assignError)throw Error('Gagal membaca jumlah mitra yang benar-benar ditugask
 // Jumlah mitra laporan memakai penugasan nyata; jangan mengasumsikan minimal satu mitra.
 const mitraCount=o=>Number(assignedCount[String(o.id)]||0);
 const orderValues=o=>{
-const perMitra=Number(o.upah_mitra||0),count=mitraCount(o),wages=perMitra*count,admin=wages*.20,expected=wages+admin,gross=Number(o.harga_jasa||0);
+const perMitra=Number(o.upah_mitra||0),count=mitraCount(o),wages=perMitra*count,admin=wages*.25,expected=wages+admin,gross=Number(o.harga_jasa||0);
 return {count,perMitra,wages,admin,gross,expected,difference:gross-expected,valid:count>0&&perMitra>0&&gross>0};
 };
 const totals=rows.reduce((a,o)=>{
@@ -1603,7 +1605,7 @@ async function loadRushHourReports(){
   const feeOf=o=>Number(o.fee_mitra??o.upah_mitra??o.total_upah_mitra??0)||0;
   const gross=rows.reduce((sum,o)=>sum+grossOf(o),0);
   const fees=rows.reduce((sum,o)=>sum+feeOf(o),0);
-  // Pendapatan RUSH HOUR adalah admin 20% di atas total fee mitra.
+  // Rumus RUSH HOUR tetap terpisah dari perubahan skema JOS ini.
   const rhIncome=fees*0.20;
   $('rhReportSummary').innerHTML=`<div class="grid"><div class="stat"><small>Total pesanan selesai</small><strong>${rows.length}</strong></div><div class="stat"><small>Omset pelanggan</small><strong>${money(gross)}</strong></div><div class="stat"><small>Total fee mitra</small><strong>${money(fees)}</strong></div><div class="stat"><small>Pendapatan RUSH HOUR (20%)</small><strong>${money(rhIncome)}</strong></div></div>`;
   const daily={};
