@@ -1090,7 +1090,7 @@ async function loadOrders(){
   };
   const isFinishedOrCancelled=o=>{const st=String(o.status||'').trim().toLowerCase();return st.includes('selesai')||st.includes('dibatalkan')||st==='batal'||st==='cancelled'||st==='canceled'||st.includes('cancel');};
   const rows=orderRows.filter(o=>!isFinishedOrCancelled(o));
-  const josHtml=rows.map(o=>{const fee=calculateMitraFee(o),st=String(o.status||'').toLowerCase(),canAdminComplete=st.includes('menunggu konfirmasi')&&!st.includes('batal')&&!st.includes('cancel');const completionButton=canAdminComplete?`<div class="actions"><button class="btn green" onclick="adminCompleteOrderAfterMitra('${esc(o.id)}','${esc(o.kode_order||o.id)}')">Selesaikan Pesanan sebagai Admin</button></div>`:'';return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">JOS • ${esc(o.status||'Baru')}</span><details style="margin-top:10px"><summary style="cursor:pointer;color:var(--blue);font-size:12px;font-weight:800">Lihat detail pesanan & pembayaran</summary><div class="meta">Pelanggan: ${esc(o.nama_pelanggan)} • ${esc(o.whatsapp_pelanggan)}<br>Alamat: ${esc(o.alamat)}<br>Detail: ${esc(o.deskripsi)}<br>Fee mitra per orang: <b>${fee===null?'Tarif tidak terbaca':money(fee)}</b><br>Mitra: ${esc(o.nama_mitra||'Belum ditugaskan')} • ${esc(o.whatsapp_mitra||'-')}<br>Jumlah mitra: ${esc(o.required_mitra_count||1)}<br>Dibuat: ${dt(o.dibuat_pada)}</div>${paymentPanel(o)}${completionButton}<div class="actions"><button class="btn gray" onclick="setOrderStatus('${esc(o.id)}','Mitra ditugaskan')">Mitra ditugaskan</button><button class="btn red" onclick="setOrderStatus('${esc(o.id)}','Dibatalkan')">Batalkan</button></div></details></article>`;}).join('');
+  const josHtml=rows.map(o=>{const fee=calculateMitraFee(o),st=String(o.status||'').toLowerCase(),canAdminComplete=st.includes('menunggu konfirmasi')&&!st.includes('batal')&&!st.includes('cancel');const completionButton=canAdminComplete?`<div class="actions"><button class="btn green" onclick="adminCompleteOrderAfterMitra('${esc(o.id)}','${esc(o.kode_order||o.id)}')">Selesaikan Pesanan sebagai Admin</button></div>`:'';return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">JOS • ${esc(o.status||'Baru')}</span><details style="margin-top:10px"><summary style="cursor:pointer;color:var(--blue);font-size:12px;font-weight:800">Lihat detail pesanan & pembayaran</summary><div class="meta">Pelanggan: ${esc(o.nama_pelanggan)} • ${esc(o.whatsapp_pelanggan)}<br>Alamat: ${esc(o.alamat)}<br>Detail: ${esc(o.deskripsi)}<br>Fee mitra per orang: <b>${fee===null?'Tarif tidak terbaca':money(fee)}</b><br>Mitra: ${esc(o.nama_mitra||'Belum ditugaskan')} • ${esc(o.whatsapp_mitra||'-')}<br>Jumlah mitra: ${esc(o.required_mitra_count||1)}<br>Dibuat: ${dt(o.dibuat_pada)}</div>${paymentPanel(o)}${completionButton}<div class="actions"><button class="btn gray" onclick="setOrderStatus('${esc(o.id)}','Mitra ditugaskan')">Mitra ditugaskan</button><button class="btn gray" onclick="offerOrderChanges('${esc(o.id)}')">Tawarkan reschedule / layanan lain</button><button class="btn red" onclick="setOrderStatus('${esc(o.id)}','Dibatalkan')">Batalkan</button></div></details></article>`;}).join('');
    const rhHtml=rushHourOrders.map(o=>{
     const payments=o._payments||[],p=payments[0]||null;
     const paymentStatus=String(p?.status_pembayaran||'').toLowerCase();
@@ -1416,22 +1416,77 @@ function calculateMitraFee(o){
  return null;
 }
 async function setOrderStatus(id,status){
- if(!confirm('Ubah status pesanan menjadi '+status+'?'))return;
+ const order=orderRows.find(o=>String(o.id)===String(id));
+ if(!order){alert('Data pesanan tidak ditemukan. Muat ulang daftar pesanan.');return;}
+ let cancellationReason='';
+ if(status==='Dibatalkan'){
+  const options=[
+   'Mitra tidak tersedia.',
+   'Pelanggan meminta pembatalan.',
+   'Pelanggan tidak dapat dihubungi.',
+   'Jadwal atau waktu pengerjaan tidak sesuai.',
+   'Alamat tidak valid atau di luar area layanan.',
+   'Kendala operasional JOS.',
+   'Layanan yang dipilih tidak sesuai dengan kondisi di lapangan.',
+   'Waktu order terlalu mepet dengan waktu pengerjaan sehingga tidak ada jeda untuk memproses pesanan dan mencarikan mitra yang sesuai.',
+   'Alasan lainnya.'
+  ];
+  const choice=prompt('PILIH ALASAN PEMBATALAN (wajib)\\n\\n'+options.map((x,i)=>(i+1)+'. '+x).join('\\n')+'\\n\\nKetik nomor alasan:','1');
+  if(choice===null)return;
+  const n=Number(choice);
+  if(!Number.isInteger(n)||n<1||n>options.length){alert('Nomor alasan tidak valid.');return;}
+  cancellationReason=options[n-1];
+  if(n===9){const note=prompt('Tuliskan alasan pembatalan lainnya (wajib):');if(note===null)return;if(!note.trim()){alert('Keterangan alasan wajib diisi.');return;}cancellationReason='Alasan lainnya: '+note.trim();}
+  if(!confirm('Batalkan pesanan '+(order.kode_order||'')+' dengan alasan:\\n'+cancellationReason+'?'))return;
+ }else if(!confirm('Ubah status pesanan menjadi '+status+'?'))return;
  try{
   let fee=null;
   if(status==='Tersedia'){
-   const order=orderRows.find(o=>String(o.id)===String(id));
-   if(!order)throw Error('Data pesanan tidak ditemukan. Muat ulang daftar pesanan.');
    fee=calculateMitraFee(order);
    if(fee===null)throw Error('Tarif per mitra tidak ditemukan pada rincian layanan. Pesanan tidak ditampilkan agar fee mitra tidak kosong.');
    const {error:feeError}=await db.from('orders').update({upah_mitra:fee}).eq('id',String(id));
    if(feeError)throw Error('Gagal menyimpan fee mitra otomatis: '+feeError.message);
   }
+  if(status==='Dibatalkan'){
+   const {error:reasonError}=await db.from('orders').update({cancellation_reason:cancellationReason}).eq('id',String(id));
+   if(reasonError)throw reasonError;
+  }
   const {error}=await db.rpc('jos_admin_set_order_status',{p_order_id:String(id),p_status:status});
   if(error)throw error;
   if(status==='Tersedia')alert('Pesanan berhasil ditampilkan ke mitra. Fee bersih '+money(fee)+' per mitra sudah disimpan utuh. Admin 10% dari harga layanan.');
+  if(status==='Dibatalkan')alert('Pesanan dibatalkan. Alasan tersimpan di riwayat dan notifikasi pelanggan.');
   await loadOrders();
  }catch(e){alert('Gagal mengubah status: '+e.message);}
+}
+async function offerOrderChanges(id){
+ const order=orderRows.find(o=>String(o.id)===String(id));
+ if(!order){alert('Data pesanan tidak ditemukan.');return;}
+ const reason=prompt('Alasan penawaran perubahan (wajib):\\n1. Layanan tidak sesuai kondisi lapangan\\n2. Waktu order terlalu mepet untuk proses dan mencari mitra\\n3. Penyesuaian jadwal/operasional\\n\\nTuliskan alasan:','Layanan yang dipilih tidak sesuai dengan kondisi di lapangan.');
+ if(reason===null)return;if(!reason.trim()){alert('Alasan wajib diisi.');return;}
+ const serviceName=prompt('Layanan pengganti yang ditawarkan:',order.nama_layanan||'');
+ if(serviceName===null)return;if(!serviceName.trim()){alert('Nama layanan wajib diisi.');return;}
+ const serviceDetail=prompt('Detail/jenis pekerjaan yang ditawarkan:',order.deskripsi||'');
+ if(serviceDetail===null)return;
+ const date=prompt('Tanggal pengerjaan baru (YYYY-MM-DD):','');
+ if(date===null)return;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date.trim())){alert('Format tanggal harus YYYY-MM-DD.');return;}
+ const time=prompt('Jam pengerjaan baru (HH:MM):','');
+ if(time===null)return;if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time.trim())){alert('Format jam harus HH:MM.');return;}
+ const countText=prompt('Jumlah mitra yang ditawarkan:',String(order.required_mitra_count||order.jumlah_mitra_dibutuhkan||1));
+ if(countText===null)return;const count=Number(countText);if(!Number.isInteger(count)||count<1||count>10){alert('Jumlah mitra harus 1 sampai 10.');return;}
+ const feeDefault=calculateMitraFee(order)||Number(order.upah_mitra)||0;
+ const feeText=prompt('Tarif baru per mitra (angka rupiah, tanpa titik):',String(feeDefault||''));
+ if(feeText===null)return;const fee=Number(String(feeText).replace(/[^0-9]/g,''));if(!Number.isFinite(fee)||fee<=0){alert('Tarif per mitra tidak valid.');return;}
+ if(!confirm('Kirim penawaran perubahan kepada pelanggan?\\n\\n'+serviceName+'\\n'+date+' '+time+'\\n'+count+' mitra × '+money(fee)+' per mitra\\n\\nPesanan lama tetap aktif sampai pelanggan memilih.'))return;
+ try{
+  const {data,error}=await db.rpc('jos_admin_create_order_offer',{
+   p_order_id:String(id),p_reason:reason.trim(),p_service_name:serviceName.trim(),
+   p_service_detail:serviceDetail.trim(),p_date:date.trim(),p_time:time.trim()+':00',
+   p_mitra_count:count,p_fee_per_mitra:fee
+  });
+  if(error)throw error;if(data&&data.ok===false)throw Error(data.message||'Penawaran gagal dibuat.');
+  alert('Penawaran berhasil dikirim ke pelanggan. Pesanan lama tetap aktif sampai pelanggan memilih Terima atau Batalkan.');
+  await loadOrders();
+ }catch(e){alert('Gagal mengirim penawaran: '+(e.message||e));}
 }
 
 async function loadAssignments(){
