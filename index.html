@@ -1541,7 +1541,8 @@ async function submitJosOrderOffer(){
  const jobType=document.getElementById('josOfferJobType').value;
  const otherJobType=document.getElementById('josOfferOtherJobType').value.trim();
  const extraDetail=document.getElementById('josOfferExtraDetail').value.trim();
- const detail=jobType==='Jenis lainnya'?otherJobType:jobType;
+ const selectedJob=JOS_OFFER_JOB_TYPES[service]?.[Number(jobType)];
+ const detail=jobType==='Jenis lainnya'?otherJobType:(selectedJob?.name||'');
  const finalDetail=[detail,extraDetail].filter(Boolean).join(' — ');
  const date=document.getElementById('josOfferDate').value;
  const time=document.getElementById('josOfferTime').value;
