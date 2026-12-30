@@ -149,6 +149,9 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 .account-menu-grid button strong{font-size:13px}
 .account-menu-grid button small{font-size:10px;color:var(--muted);line-height:1.4}
 @media(max-width:360px){.nav button{font-size:10px}.nav button .navicon{font-size:22px}.account-menu-grid{grid-template-columns:1fr}}
+.meta{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.meta a{overflow-wrap:anywhere;word-break:break-all}
+.item{min-width:0;max-width:100%;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1052,6 +1055,27 @@ async function publishIncomingOrdersAutomatically(rows){
  }
 }
 
+function josAdminFormatOrderDescription(value){
+ const raw=String(value||'');
+ const urls=raw.match(/https?:\/\/[^\s<>"']+/g)||[];
+ let safe=esc(raw);
+ safe=safe.replace(/https?:\/\/[^\s&lt;&gt;"']+/g,()=>{
+  const url=urls.shift();if(!url)return '';
+  const clean=url.replace(/[),.;]+$/,'');
+  return '<a href="'+esc(clean)+'" target="_blank" rel="noopener" style="display:inline-block;max-width:100%;overflow-wrap:anywhere;word-break:break-all;color:var(--blue);font-weight:700">Buka lampiran foto/video</a>';
+ });
+ return safe.replace(/\n/g,'<br>');
+}
+function josAdminOfferHistoryHtml(orderId,offers){
+ const rows=(offers||[]).filter(x=>String(x.order_id)===String(orderId));
+ if(!rows.length)return '<div class="sub" style="margin-top:10px">Belum ada riwayat pengajuan reschedule atau penyesuaian layanan.</div>';
+ const statusLabel={pending:'Menunggu jawaban pelanggan',accepted:'Diterima pelanggan',rejected:'Dibatalkan pelanggan',expired:'Kedaluwarsa'};
+ return '<section style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fbfe"><b>Riwayat reschedule / penyesuaian layanan</b>'+rows.map(x=>{
+  const d=x.offered_date?new Date(String(x.offered_date).slice(0,10)+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
+  const t=String(x.offered_time||'').slice(0,5)||'-';
+  return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);overflow-wrap:anywhere"><b>'+esc(x.offered_service_name||'-')+'</b><br>Alasan: '+esc(x.reason||'-')+'<br>Jenis pekerjaan: '+esc(x.offered_service_detail||'-')+'<br>Jadwal: '+esc(d)+' pukul '+esc(t)+'<br>Jumlah mitra: '+esc(x.offered_mitra_count||1)+'<br>Tarif per mitra: <b>'+money(x.offered_fee_per_mitra)+'</b><br>Status: <b>'+esc(statusLabel[x.status]||x.status||'-')+'</b><br><small style="color:var(--muted)">Diajukan: '+dt(x.created_at)+(x.responded_at?' • Dijawab: '+dt(x.responded_at):'')+'</small></div>';
+ }).join('')+'</section>';
+}
 async function loadOrders(){
  const box=$('orderList');
  box.textContent='Memuat pesanan dan pembayaran...';
@@ -1068,6 +1092,12 @@ async function loadOrders(){
   if(ordersResult.error)throw ordersResult.error;
   if(paymentsResult.error)throw Error('Gagal membaca data pembayaran: '+paymentsResult.error.message);
   orderRows=ordersResult.data||[];
+  let adminOfferRows=[];
+  if(orderRows.length){
+   const {data:offerData,error:offerError}=await db.from('jos_order_admin_offers').select('*').in('order_id',orderRows.map(o=>String(o.id))).order('created_at',{ascending:false});
+   if(offerError)console.warn('Riwayat penawaran belum dapat dimuat:',offerError.message);
+   else adminOfferRows=offerData||[];
+  }
   const rushHourOrders=rushHourResult.data||[];
   await publishIncomingOrdersAutomatically(orderRows);
   const payments=paymentsResult.data||[],latestPayment=new Map();
@@ -1090,7 +1120,7 @@ async function loadOrders(){
   };
   const isFinishedOrCancelled=o=>{const st=String(o.status||'').trim().toLowerCase();return st.includes('selesai')||st.includes('dibatalkan')||st==='batal'||st==='cancelled'||st==='canceled'||st.includes('cancel');};
   const rows=orderRows.filter(o=>!isFinishedOrCancelled(o));
-  const josHtml=rows.map(o=>{const fee=calculateMitraFee(o),st=String(o.status||'').toLowerCase(),canAdminComplete=st.includes('menunggu konfirmasi')&&!st.includes('batal')&&!st.includes('cancel');const completionButton=canAdminComplete?`<div class="actions"><button class="btn green" onclick="adminCompleteOrderAfterMitra('${esc(o.id)}','${esc(o.kode_order||o.id)}')">Selesaikan Pesanan sebagai Admin</button></div>`:'';return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">JOS • ${esc(o.status||'Baru')}</span><details style="margin-top:10px"><summary style="cursor:pointer;color:var(--blue);font-size:12px;font-weight:800">Lihat detail pesanan & pembayaran</summary><div class="meta">Pelanggan: ${esc(o.nama_pelanggan)} • ${esc(o.whatsapp_pelanggan)}<br>Alamat: ${esc(o.alamat)}<br>Detail: ${esc(o.deskripsi)}<br>Fee mitra per orang: <b>${fee===null?'Tarif tidak terbaca':money(fee)}</b><br>Mitra: ${esc(o.nama_mitra||'Belum ditugaskan')} • ${esc(o.whatsapp_mitra||'-')}<br>Jumlah mitra: ${esc(o.required_mitra_count||1)}<br>Dibuat: ${dt(o.dibuat_pada)}</div>${paymentPanel(o)}${completionButton}<div class="actions"><button class="btn gray" onclick="setOrderStatus('${esc(o.id)}','Mitra ditugaskan')">Mitra ditugaskan</button><button class="btn gray" onclick="offerOrderChanges('${esc(o.id)}')">Tawarkan reschedule / layanan lain</button><button class="btn red" onclick="setOrderStatus('${esc(o.id)}','Dibatalkan')">Batalkan</button></div></details></article>`;}).join('');
+  const josHtml=rows.map(o=>{const fee=calculateMitraFee(o),st=String(o.status||'').toLowerCase(),canAdminComplete=st.includes('menunggu konfirmasi')&&!st.includes('batal')&&!st.includes('cancel');const completionButton=canAdminComplete?`<div class="actions"><button class="btn green" onclick="adminCompleteOrderAfterMitra('${esc(o.id)}','${esc(o.kode_order||o.id)}')">Selesaikan Pesanan sebagai Admin</button></div>`:'';return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">JOS • ${esc(o.status||'Baru')}</span><details style="margin-top:10px"><summary style="cursor:pointer;color:var(--blue);font-size:12px;font-weight:800">Lihat detail pesanan & pembayaran</summary><div class="meta">Pelanggan: ${esc(o.nama_pelanggan)} • ${esc(o.whatsapp_pelanggan)}<br>Alamat: ${esc(o.alamat)}<br>Detail: ${josAdminFormatOrderDescription(o.deskripsi)}<br>Fee mitra per orang: <b>${fee===null?'Tarif tidak terbaca':money(fee)}</b><br>Mitra: ${esc(o.nama_mitra||'Belum ditugaskan')} • ${esc(o.whatsapp_mitra||'-')}<br>Jumlah mitra: ${esc(o.required_mitra_count||1)}<br>Dibuat: ${dt(o.dibuat_pada)}</div>${paymentPanel(o)}${josAdminOfferHistoryHtml(o.id,adminOfferRows)}${completionButton}<div class="actions"><button class="btn gray" onclick="setOrderStatus('${esc(o.id)}','Mitra ditugaskan')">Mitra ditugaskan</button><button class="btn gray" onclick="offerOrderChanges('${esc(o.id)}')">Tawarkan reschedule / layanan lain</button><button class="btn red" onclick="setOrderStatus('${esc(o.id)}','Dibatalkan')">Batalkan</button></div></details></article>`;}).join('');
    const rhHtml=rushHourOrders.map(o=>{
     const payments=o._payments||[],p=payments[0]||null;
     const paymentStatus=String(p?.status_pembayaran||'').toLowerCase();
