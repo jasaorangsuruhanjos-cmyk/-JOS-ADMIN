@@ -1459,35 +1459,93 @@ async function setOrderStatus(id,status){
   await loadOrders();
  }catch(e){alert('Gagal mengubah status: '+e.message);}
 }
-async function offerOrderChanges(id){
+function offerOrderChanges(id){
  const order=orderRows.find(o=>String(o.id)===String(id));
  if(!order){alert('Data pesanan tidak ditemukan.');return;}
- const reason=prompt('Alasan penawaran perubahan (wajib):\n1. Layanan tidak sesuai kondisi lapangan\n2. Waktu order terlalu mepet untuk proses dan mencari mitra\n3. Penyesuaian jadwal/operasional\n\nTuliskan alasan:','Layanan yang dipilih tidak sesuai dengan kondisi di lapangan.');
- if(reason===null)return;if(!reason.trim()){alert('Alasan wajib diisi.');return;}
- const serviceName=prompt('Layanan pengganti yang ditawarkan:',order.nama_layanan||'');
- if(serviceName===null)return;if(!serviceName.trim()){alert('Nama layanan wajib diisi.');return;}
- const serviceDetail=prompt('Detail/jenis pekerjaan yang ditawarkan:',order.deskripsi||'');
- if(serviceDetail===null)return;
- const date=prompt('Tanggal pengerjaan baru (YYYY-MM-DD):','');
- if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())){alert('Format tanggal harus YYYY-MM-DD.');return;}
- const time=prompt('Jam pengerjaan baru (HH:MM):','');
- if(time===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())){alert('Format jam harus HH:MM.');return;}
- const countText=prompt('Jumlah mitra yang ditawarkan:',String(order.required_mitra_count||order.jumlah_mitra_dibutuhkan||1));
- if(countText===null)return;const count=Number(countText);if(!Number.isInteger(count)||count<1||count>10){alert('Jumlah mitra harus 1 sampai 10.');return;}
- const feeDefault=calculateMitraFee(order)||Number(order.upah_mitra)||0;
- const feeText=prompt('Tarif baru per mitra (angka rupiah, tanpa titik):',String(feeDefault||''));
- if(feeText===null)return;const fee=Number(String(feeText).replace(/[^0-9]/g,''));if(!Number.isFinite(fee)||fee<=0){alert('Tarif per mitra tidak valid.');return;}
- if(!confirm('Kirim penawaran perubahan kepada pelanggan?\n\n'+serviceName+'\n'+date+' '+time+'\n'+count+' mitra × '+money(fee)+' per mitra\n\nPesanan lama tetap aktif sampai pelanggan memilih.'))return;
+ const form=document.getElementById('josOfferForm');
+ if(!form){alert('Form penawaran belum tersedia.');return;}
+ form.dataset.orderId=String(id);
+ form.reset();
+ document.getElementById('josOfferReason').value='Layanan tidak sesuai kondisi lapangan';
+ document.getElementById('josOfferService').value='';
+ document.getElementById('josOfferDetail').value=order.deskripsi||'';
+ document.getElementById('josOfferCount').value=String(order.required_mitra_count||order.jumlah_mitra_dibutuhkan||1);
+ document.getElementById('josOfferFee').value=String(calculateMitraFee(order)||Number(order.upah_mitra)||'');
+ document.getElementById('josOfferReasonOtherWrap').classList.add('hidden');
+ document.getElementById('josOfferOtherServiceWrap').classList.add('hidden');
+ document.getElementById('josOfferModal').classList.remove('hidden');
+}
+function closeJosOfferModal(){
+ document.getElementById('josOfferModal')?.classList.add('hidden');
+}
+function updateJosOfferReason(){
+ const v=document.getElementById('josOfferReason').value;
+ document.getElementById('josOfferReasonOtherWrap').classList.toggle('hidden',v!=='Lainnya');
+}
+function updateJosOfferService(){
+ const v=document.getElementById('josOfferService').value;
+ document.getElementById('josOfferOtherServiceWrap').classList.toggle('hidden',v!=='Layanan lainnya');
+ const detail=document.getElementById('josOfferDetail');
+ const hints={
+  'Pindahan & Angkut Barang':'Pindahan kos / rumah / kantor, ukuran kecil / sedang / besar.',
+  'Bongkar Muat / TKBM':'Hanya muat, hanya bongkar, atau bongkar muat; sedikit / sedang / banyak.',
+  'Home Cleaning':'Kos, rumah / kantor kecil / sedang / besar, atau gudang.',
+  'Potong Rumput':'Area kecil / sedang / besar.',
+  'Pertukangan':'Pekerjaan ringan / sedang / berat.',
+  'Kusen, Jendela & Aluminium':'Pemasangan / perbaikan kusen, jendela, atau aluminium.',
+  'Cuci Toren Air':'Kapasitas dan jumlah toren.',
+  'Pijat Relaksasi':'Durasi 60 / 90 / 120 menit.',
+  'Jasa Supir':'4 / 8 / 12 jam atau luar kota.',
+  'Instalasi Listrik':'Perbaikan atau pemasangan instalasi listrik.',
+  'Taman & Landscaping':'Perawatan ringan / sedang atau landscaping besar.',
+  'Jasa Cuci AC':'Kapasitas 0,5–1 PK atau 1,2–2 PK; jumlah unit.',
+  'Pengecatan':'Pengecatan ringan / sedang / besar.',
+  'Perbaikan Perabot':'Perbaikan perabot ringan / sedang / berat.',
+  'Jasa Packing':'Packing sedikit / sedang / banyak.',
+  'Jasa Antar Jemput':'Jenis barang/orang, titik jemput dan tujuan.',
+  'Jasa Belanja':'Daftar belanja dan lokasi toko.',
+  'Jasa Antri':'Keperluan antre dan estimasi durasi.',
+  'Jasa Menguburkan Hewan Peliharaan':'Jenis hewan dan kebutuhan layanan.',
+  'Jasa Kubur Plasenta / Ari Ari':'Lokasi dan kebutuhan layanan.',
+  'Pencarian / Pengambilan Bangkai Hewan':'Lokasi dan kondisi lapangan.',
+  'Caregiver / Pendamping Pasien RS':'Durasi dan kebutuhan pendampingan.',
+  'Layanan Request Jasa Sesuai Kebutuhan':'Jelaskan kebutuhan pelanggan secara rinci.'
+ };
+ if(v&&v!=='Layanan lainnya'&&!detail.value.trim())detail.placeholder=hints[v]||'Jelaskan jenis pekerjaan dan kebutuhannya.';
+}
+async function submitJosOrderOffer(){
+ const form=document.getElementById('josOfferForm'),id=form?.dataset.orderId;
+ const reasonType=document.getElementById('josOfferReason').value;
+ const reasonOther=document.getElementById('josOfferReasonOther').value.trim();
+ const reason=reasonType==='Lainnya'?reasonOther:reasonType;
+ const service=document.getElementById('josOfferService').value;
+ const otherService=document.getElementById('josOfferOtherService').value.trim();
+ const serviceName=service==='Layanan lainnya'?otherService:service;
+ const detail=document.getElementById('josOfferDetail').value.trim();
+ const date=document.getElementById('josOfferDate').value;
+ const time=document.getElementById('josOfferTime').value;
+ const count=Number(document.getElementById('josOfferCount').value);
+ const fee=Number(String(document.getElementById('josOfferFee').value).replace(/[^0-9]/g,''));
+ if(!reason){alert('Alasan penawaran wajib dipilih atau ditulis.');return;}
+ if(!serviceName){alert('Pilih layanan yang akan ditawarkan.');return;}
+ if(!detail){alert('Detail atau jenis pekerjaan wajib diisi.');return;}
+ if(!date||!time){alert('Tanggal dan jam pengerjaan wajib diisi.');return;}
+ if(!Number.isInteger(count)||count<1||count>10){alert('Jumlah mitra harus 1 sampai 10.');return;}
+ if(!Number.isFinite(fee)||fee<=0){alert('Tarif per mitra tidak valid.');return;}
+ if(!confirm('Kirim penawaran ini kepada pelanggan?\\n\\n'+serviceName+'\\n'+date+' '+time+'\\n'+count+' mitra × '+money(fee)+' per mitra'))return;
+ const btn=document.getElementById('josOfferSubmit');btn.disabled=true;btn.textContent='Mengirim...';
  try{
   const {data,error}=await db.rpc('jos_admin_create_order_offer',{
-   p_order_id:String(id),p_reason:reason.trim(),p_service_name:serviceName.trim(),
-   p_service_detail:serviceDetail.trim(),p_date:date.trim(),p_time:time.trim()+':00',
+   p_order_id:String(id),p_reason:reason,p_service_name:serviceName,
+   p_service_detail:detail,p_date:date,p_time:time+':00',
    p_mitra_count:count,p_fee_per_mitra:fee
   });
   if(error)throw error;if(data&&data.ok===false)throw Error(data.message||'Penawaran gagal dibuat.');
-  alert('Penawaran berhasil dikirim ke pelanggan. Pesanan lama tetap aktif sampai pelanggan memilih Terima atau Batalkan.');
+  closeJosOfferModal();
+  alert('Penawaran berhasil dikirim ke pelanggan. Pesanan lama tetap aktif sampai pelanggan memilih.');
   await loadOrders();
  }catch(e){alert('Gagal mengirim penawaran: '+(e.message||e));}
+ finally{btn.disabled=false;btn.textContent='Kirim penawaran';}
 }
 
 async function loadAssignments(){
@@ -1983,6 +2041,33 @@ console.error('Service Worker gagal didaftarkan:',err);
 });
 }
 </script>
+
+<!-- Form penawaran perubahan pesanan JOS -->
+<div id="josOfferModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:#071d33a8;display:flex;align-items:center;justify-content:center;padding:14px">
+ <section style="width:min(100%,560px);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 20px 60px #0004">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="font-size:19px;margin:0;color:#073b70">Tawarkan perubahan pesanan</h2><button type="button" class="btn gray" onclick="closeJosOfferModal()">Tutup</button></div>
+  <p style="font-size:12px;color:#718096;margin:7px 0 14px">Pilih layanan pengganti, lalu lengkapi rincian penawaran untuk pelanggan.</p>
+  <form id="josOfferForm" onsubmit="event.preventDefault();submitJosOrderOffer()">
+   <div class="field"><label>Alasan perubahan (wajib)</label><select id="josOfferReason" onchange="updateJosOfferReason()" required><option value="Layanan tidak sesuai kondisi lapangan">Layanan tidak sesuai kondisi lapangan</option><option value="Waktu order terlalu mepet untuk proses dan mencari mitra">Waktu order terlalu mepet untuk proses dan mencari mitra</option><option value="Penyesuaian jadwal/operasional">Penyesuaian jadwal/operasional</option><option value="Lainnya">Lainnya</option></select></div>
+   <div id="josOfferReasonOtherWrap" class="field hidden"><label>Tuliskan alasan lainnya</label><textarea id="josOfferReasonOther" rows="2" placeholder="Alasan perubahan..."></textarea></div>
+   <div class="field"><label>Pilih layanan yang ditawarkan (wajib)</label><select id="josOfferService" onchange="updateJosOfferService()" required><option value="">-- Pilih layanan JOS --</option>
+    <option>Pindahan &amp; Angkut Barang</option><option>Bongkar Muat / TKBM</option><option>Home Cleaning</option><option>Potong Rumput</option><option>Pertukangan</option><option>Kusen, Jendela &amp; Aluminium</option><option>Cuci Toren Air</option><option>Pijat Relaksasi</option><option>Jasa Supir</option><option>Instalasi Listrik</option><option>Taman &amp; Landscaping</option><option>Jasa Cuci AC</option><option>Pengecatan</option><option>Perbaikan Perabot</option><option>Jasa Packing</option><option>Jasa Antar Jemput</option><option>Jasa Belanja</option><option>Jasa Antri</option><option>Jasa Menguburkan Hewan Peliharaan</option><option>Jasa Kubur Plasenta / Ari Ari</option><option>Pencarian / Pengambilan Bangkai Hewan</option><option>Caregiver / Pendamping Pasien RS</option><option>Layanan Request Jasa Sesuai Kebutuhan</option><option value="Layanan lainnya">Layanan lainnya</option>
+   </select></div>
+   <div id="josOfferOtherServiceWrap" class="field hidden"><label>Nama layanan lainnya</label><input id="josOfferOtherService" placeholder="Tulis nama layanan"></div>
+   <div class="field"><label>Jenis pekerjaan / detail penawaran (wajib)</label><textarea id="josOfferDetail" rows="3" placeholder="Contoh: pindah rumah ukuran sedang, minimal 2 mitra." required></textarea></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="field"><label>Tanggal baru</label><input id="josOfferDate" type="date" required></div>
+    <div class="field"><label>Jam baru</label><input id="josOfferTime" type="time" required></div>
+   </div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="field"><label>Jumlah mitra</label><input id="josOfferCount" type="number" min="1" max="10" step="1" required></div>
+    <div class="field"><label>Tarif per mitra (Rp)</label><input id="josOfferFee" type="number" min="1" step="1000" required></div>
+   </div>
+   <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn gray" onclick="closeJosOfferModal()">Batal</button><button id="josOfferSubmit" type="submit" class="btn">Kirim penawaran</button></div>
+  </form>
+ </section>
+</div>
+
 </body>
 </html>
 
