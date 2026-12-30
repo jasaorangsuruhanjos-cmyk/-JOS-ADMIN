@@ -1431,13 +1431,13 @@ async function setOrderStatus(id,status){
    'Waktu order terlalu mepet dengan waktu pengerjaan sehingga tidak ada jeda untuk memproses pesanan dan mencarikan mitra yang sesuai.',
    'Alasan lainnya.'
   ];
-  const choice=prompt('PILIH ALASAN PEMBATALAN (wajib)\\n\\n'+options.map((x,i)=>(i+1)+'. '+x).join('\\n')+'\\n\\nKetik nomor alasan:','1');
+  const choice=prompt('PILIH ALASAN PEMBATALAN (wajib)\n\n'+options.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\nKetik nomor alasan:','1');
   if(choice===null)return;
   const n=Number(choice);
   if(!Number.isInteger(n)||n<1||n>options.length){alert('Nomor alasan tidak valid.');return;}
   cancellationReason=options[n-1];
   if(n===9){const note=prompt('Tuliskan alasan pembatalan lainnya (wajib):');if(note===null)return;if(!note.trim()){alert('Keterangan alasan wajib diisi.');return;}cancellationReason='Alasan lainnya: '+note.trim();}
-  if(!confirm('Batalkan pesanan '+(order.kode_order||'')+' dengan alasan:\\n'+cancellationReason+'?'))return;
+  if(!confirm('Batalkan pesanan '+(order.kode_order||'')+' dengan alasan:\n'+cancellationReason+'?'))return;
  }else if(!confirm('Ubah status pesanan menjadi '+status+'?'))return;
  try{
   let fee=null;
@@ -1461,22 +1461,22 @@ async function setOrderStatus(id,status){
 async function offerOrderChanges(id){
  const order=orderRows.find(o=>String(o.id)===String(id));
  if(!order){alert('Data pesanan tidak ditemukan.');return;}
- const reason=prompt('Alasan penawaran perubahan (wajib):\\n1. Layanan tidak sesuai kondisi lapangan\\n2. Waktu order terlalu mepet untuk proses dan mencari mitra\\n3. Penyesuaian jadwal/operasional\\n\\nTuliskan alasan:','Layanan yang dipilih tidak sesuai dengan kondisi di lapangan.');
+ const reason=prompt('Alasan penawaran perubahan (wajib):\n1. Layanan tidak sesuai kondisi lapangan\n2. Waktu order terlalu mepet untuk proses dan mencari mitra\n3. Penyesuaian jadwal/operasional\n\nTuliskan alasan:','Layanan yang dipilih tidak sesuai dengan kondisi di lapangan.');
  if(reason===null)return;if(!reason.trim()){alert('Alasan wajib diisi.');return;}
  const serviceName=prompt('Layanan pengganti yang ditawarkan:',order.nama_layanan||'');
  if(serviceName===null)return;if(!serviceName.trim()){alert('Nama layanan wajib diisi.');return;}
  const serviceDetail=prompt('Detail/jenis pekerjaan yang ditawarkan:',order.deskripsi||'');
  if(serviceDetail===null)return;
  const date=prompt('Tanggal pengerjaan baru (YYYY-MM-DD):','');
- if(date===null)return;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date.trim())){alert('Format tanggal harus YYYY-MM-DD.');return;}
+ if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())){alert('Format tanggal harus YYYY-MM-DD.');return;}
  const time=prompt('Jam pengerjaan baru (HH:MM):','');
- if(time===null)return;if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time.trim())){alert('Format jam harus HH:MM.');return;}
+ if(time===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())){alert('Format jam harus HH:MM.');return;}
  const countText=prompt('Jumlah mitra yang ditawarkan:',String(order.required_mitra_count||order.jumlah_mitra_dibutuhkan||1));
  if(countText===null)return;const count=Number(countText);if(!Number.isInteger(count)||count<1||count>10){alert('Jumlah mitra harus 1 sampai 10.');return;}
  const feeDefault=calculateMitraFee(order)||Number(order.upah_mitra)||0;
  const feeText=prompt('Tarif baru per mitra (angka rupiah, tanpa titik):',String(feeDefault||''));
  if(feeText===null)return;const fee=Number(String(feeText).replace(/[^0-9]/g,''));if(!Number.isFinite(fee)||fee<=0){alert('Tarif per mitra tidak valid.');return;}
- if(!confirm('Kirim penawaran perubahan kepada pelanggan?\\n\\n'+serviceName+'\\n'+date+' '+time+'\\n'+count+' mitra × '+money(fee)+' per mitra\\n\\nPesanan lama tetap aktif sampai pelanggan memilih.'))return;
+ if(!confirm('Kirim penawaran perubahan kepada pelanggan?\n\n'+serviceName+'\n'+date+' '+time+'\n'+count+' mitra × '+money(fee)+' per mitra\n\nPesanan lama tetap aktif sampai pelanggan memilih.'))return;
  try{
   const {data,error}=await db.rpc('jos_admin_create_order_offer',{
    p_order_id:String(id),p_reason:reason.trim(),p_service_name:serviceName.trim(),
