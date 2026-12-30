@@ -1448,11 +1448,12 @@ async function setOrderStatus(id,status){
    if(feeError)throw Error('Gagal menyimpan fee mitra otomatis: '+feeError.message);
   }
   if(status==='Dibatalkan'){
-   const {error:reasonError}=await db.from('orders').update({cancellation_reason:cancellationReason}).eq('id',String(id));
-   if(reasonError)throw reasonError;
+   const {error}=await db.rpc('jos_admin_cancel_order_with_reason',{p_order_id:String(id),p_reason:cancellationReason});
+   if(error)throw error;
+  }else{
+   const {error}=await db.rpc('jos_admin_set_order_status',{p_order_id:String(id),p_status:status});
+   if(error)throw error;
   }
-  const {error}=await db.rpc('jos_admin_set_order_status',{p_order_id:String(id),p_status:status});
-  if(error)throw error;
   if(status==='Tersedia')alert('Pesanan berhasil ditampilkan ke mitra. Fee bersih '+money(fee)+' per mitra sudah disimpan utuh. Admin 10% dari harga layanan.');
   if(status==='Dibatalkan')alert('Pesanan dibatalkan. Alasan tersimpan di riwayat dan notifikasi pelanggan.');
   await loadOrders();
