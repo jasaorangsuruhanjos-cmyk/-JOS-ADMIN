@@ -1468,7 +1468,9 @@ function offerOrderChanges(id){
  form.reset();
  document.getElementById('josOfferReason').value='Layanan tidak sesuai kondisi lapangan';
  document.getElementById('josOfferService').value='';
- document.getElementById('josOfferDetail').value=order.deskripsi||'';
+ document.getElementById('josOfferJobType').innerHTML='<option value="">-- Pilih layanan terlebih dahulu --</option>';
+ document.getElementById('josOfferOtherJobType').value='';
+ document.getElementById('josOfferExtraDetail').value='';
  document.getElementById('josOfferCount').value=String(order.required_mitra_count||order.jumlah_mitra_dibutuhkan||1);
  document.getElementById('josOfferFee').value=String(calculateMitraFee(order)||Number(order.upah_mitra)||'');
  document.getElementById('josOfferReasonOtherWrap').classList.add('hidden');
@@ -1482,36 +1484,43 @@ function updateJosOfferReason(){
  const v=document.getElementById('josOfferReason').value;
  document.getElementById('josOfferReasonOtherWrap').classList.toggle('hidden',v!=='Lainnya');
 }
+const JOS_OFFER_JOB_TYPES={
+ 'Pindahan & Angkut Barang':['Pindahan kos/kosan','Pindahan rumah kecil','Pindahan rumah sedang','Pindahan rumah besar','Pindahan kantor kecil','Pindahan kantor sedang','Pindahan kantor besar','Angkut barang saja'],
+ 'Bongkar Muat / TKBM':['Hanya muat sedikit','Hanya muat sedang','Hanya muat banyak','Hanya bongkar sedikit','Hanya bongkar sedang','Hanya bongkar banyak','Bongkar muat sedikit','Bongkar muat sedang','Bongkar muat banyak'],
+ 'Home Cleaning':['Cleaning kos','Cleaning rumah/kantor kecil','Cleaning rumah/kantor sedang','Cleaning rumah/kantor besar','Cleaning gudang'],
+ 'Potong Rumput':['Area kecil','Area sedang','Area besar'],
+ 'Pertukangan':['Pekerjaan ringan','Pekerjaan sedang','Pekerjaan berat'],
+ 'Kusen, Jendela & Aluminium':['Tukang aluminium','Helper aluminium','Pemasangan kusen','Perbaikan kusen/jendela'],
+ 'Cuci Toren Air':['Toren 300 liter','Toren 510–650 liter','Toren 700–1.100 liter','Toren 1.150–1.600 liter','Toren 1.650–2.200 liter','Toren 2.250–3.300 liter','Toren 3.350–4.300 liter','Toren 4.350–5.300 liter'],
+ 'Pijat Relaksasi':['Pijat 60 menit','Pijat 90 menit','Pijat 120 menit'],
+ 'Jasa Supir':['Supir 4 jam','Supir 8 jam','Supir 12 jam','Supir luar kota per hari'],
+ 'Instalasi Listrik':['Perbaikan instalasi','Pemasangan instalasi baru per titik'],
+ 'Taman & Landscaping':['Perawatan taman ringan','Perawatan taman sedang','Landscaping besar'],
+ 'Jasa Cuci AC':['Cuci AC 0,5–1 PK','Cuci AC 1,2–2 PK'],
+ 'Pengecatan':['Pengecatan ringan','Pengecatan sedang','Pengecatan besar'],
+ 'Perbaikan Perabot':['Perbaikan ringan','Perbaikan sedang','Perbaikan berat'],
+ 'Jasa Packing':['Packing sedikit','Packing sedang','Packing banyak'],
+ 'Jasa Antar Jemput':['Antar jemput orang','Antar jemput barang','Pengiriman barang/dokumen'],
+ 'Jasa Belanja':['Belanja kebutuhan / titip beli','Ambil dan antar pesanan'],
+ 'Jasa Antri':['Antrean singkat','Antrean sedang','Antrean lama'],
+ 'Jasa Menguburkan Hewan Peliharaan':['Hewan kecil','Hewan sedang','Hewan besar'],
+ 'Jasa Kubur Plasenta / Ari Ari':['Penguburan plasenta / ari-ari'],
+ 'Pencarian / Pengambilan Bangkai Hewan':['Lokasi mudah dijangkau','Lokasi sulit dijangkau','Lokasi tersembunyi'],
+ 'Caregiver / Pendamping Pasien RS':['Pendamping 8 jam','Pendamping 12 jam','Pendamping 24 jam'],
+ 'Layanan Request Jasa Sesuai Kebutuhan':['Pekerjaan sesuai permintaan pelanggan']
+};
 function updateJosOfferService(){
  const v=document.getElementById('josOfferService').value;
  document.getElementById('josOfferOtherServiceWrap').classList.toggle('hidden',v!=='Layanan lainnya');
- const detail=document.getElementById('josOfferDetail');
- const hints={
-  'Pindahan & Angkut Barang':'Pindahan kos / rumah / kantor, ukuran kecil / sedang / besar.',
-  'Bongkar Muat / TKBM':'Hanya muat, hanya bongkar, atau bongkar muat; sedikit / sedang / banyak.',
-  'Home Cleaning':'Kos, rumah / kantor kecil / sedang / besar, atau gudang.',
-  'Potong Rumput':'Area kecil / sedang / besar.',
-  'Pertukangan':'Pekerjaan ringan / sedang / berat.',
-  'Kusen, Jendela & Aluminium':'Pemasangan / perbaikan kusen, jendela, atau aluminium.',
-  'Cuci Toren Air':'Kapasitas dan jumlah toren.',
-  'Pijat Relaksasi':'Durasi 60 / 90 / 120 menit.',
-  'Jasa Supir':'4 / 8 / 12 jam atau luar kota.',
-  'Instalasi Listrik':'Perbaikan atau pemasangan instalasi listrik.',
-  'Taman & Landscaping':'Perawatan ringan / sedang atau landscaping besar.',
-  'Jasa Cuci AC':'Kapasitas 0,5–1 PK atau 1,2–2 PK; jumlah unit.',
-  'Pengecatan':'Pengecatan ringan / sedang / besar.',
-  'Perbaikan Perabot':'Perbaikan perabot ringan / sedang / berat.',
-  'Jasa Packing':'Packing sedikit / sedang / banyak.',
-  'Jasa Antar Jemput':'Jenis barang/orang, titik jemput dan tujuan.',
-  'Jasa Belanja':'Daftar belanja dan lokasi toko.',
-  'Jasa Antri':'Keperluan antre dan estimasi durasi.',
-  'Jasa Menguburkan Hewan Peliharaan':'Jenis hewan dan kebutuhan layanan.',
-  'Jasa Kubur Plasenta / Ari Ari':'Lokasi dan kebutuhan layanan.',
-  'Pencarian / Pengambilan Bangkai Hewan':'Lokasi dan kondisi lapangan.',
-  'Caregiver / Pendamping Pasien RS':'Durasi dan kebutuhan pendampingan.',
-  'Layanan Request Jasa Sesuai Kebutuhan':'Jelaskan kebutuhan pelanggan secara rinci.'
- };
- if(v&&v!=='Layanan lainnya'&&!detail.value.trim())detail.placeholder=hints[v]||'Jelaskan jenis pekerjaan dan kebutuhannya.';
+ const select=document.getElementById('josOfferJobType');
+ const types=JOS_OFFER_JOB_TYPES[v]||[];
+ select.innerHTML='<option value="">-- Pilih jenis pekerjaan --</option>'+types.map(x=>'<option value="'+x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')+'">'+x+'</option>').join('')+'<option value="Jenis lainnya">Jenis lainnya</option>';
+ document.getElementById('josOfferOtherJobWrap').classList.add('hidden');
+ document.getElementById('josOfferExtraDetail').value='';
+}
+function updateJosOfferJobType(){
+ const other=document.getElementById('josOfferJobType').value==='Jenis lainnya';
+ document.getElementById('josOfferOtherJobWrap').classList.toggle('hidden',!other);
 }
 async function submitJosOrderOffer(){
  const form=document.getElementById('josOfferForm'),id=form?.dataset.orderId;
@@ -1521,14 +1530,18 @@ async function submitJosOrderOffer(){
  const service=document.getElementById('josOfferService').value;
  const otherService=document.getElementById('josOfferOtherService').value.trim();
  const serviceName=service==='Layanan lainnya'?otherService:service;
- const detail=document.getElementById('josOfferDetail').value.trim();
+ const jobType=document.getElementById('josOfferJobType').value;
+ const otherJobType=document.getElementById('josOfferOtherJobType').value.trim();
+ const extraDetail=document.getElementById('josOfferExtraDetail').value.trim();
+ const detail=jobType==='Jenis lainnya'?otherJobType:jobType;
+ const finalDetail=[detail,extraDetail].filter(Boolean).join(' — ');
  const date=document.getElementById('josOfferDate').value;
  const time=document.getElementById('josOfferTime').value;
  const count=Number(document.getElementById('josOfferCount').value);
  const fee=Number(String(document.getElementById('josOfferFee').value).replace(/[^0-9]/g,''));
  if(!reason){alert('Alasan penawaran wajib dipilih atau ditulis.');return;}
  if(!serviceName){alert('Pilih layanan yang akan ditawarkan.');return;}
- if(!detail){alert('Detail atau jenis pekerjaan wajib diisi.');return;}
+ if(!detail||!finalDetail){alert('Jenis pekerjaan wajib dipilih atau ditulis.');return;}
  if(!date||!time){alert('Tanggal dan jam pengerjaan wajib diisi.');return;}
  if(!Number.isInteger(count)||count<1||count>10){alert('Jumlah mitra harus 1 sampai 10.');return;}
  if(!Number.isFinite(fee)||fee<=0){alert('Tarif per mitra tidak valid.');return;}
@@ -1537,7 +1550,7 @@ async function submitJosOrderOffer(){
  try{
   const {data,error}=await db.rpc('jos_admin_create_order_offer',{
    p_order_id:String(id),p_reason:reason,p_service_name:serviceName,
-   p_service_detail:detail,p_date:date,p_time:time+':00',
+   p_service_detail:finalDetail,p_date:date,p_time:time+':00',
    p_mitra_count:count,p_fee_per_mitra:fee
   });
   if(error)throw error;if(data&&data.ok===false)throw Error(data.message||'Penawaran gagal dibuat.');
@@ -2054,7 +2067,9 @@ console.error('Service Worker gagal didaftarkan:',err);
     <option>Pindahan &amp; Angkut Barang</option><option>Bongkar Muat / TKBM</option><option>Home Cleaning</option><option>Potong Rumput</option><option>Pertukangan</option><option>Kusen, Jendela &amp; Aluminium</option><option>Cuci Toren Air</option><option>Pijat Relaksasi</option><option>Jasa Supir</option><option>Instalasi Listrik</option><option>Taman &amp; Landscaping</option><option>Jasa Cuci AC</option><option>Pengecatan</option><option>Perbaikan Perabot</option><option>Jasa Packing</option><option>Jasa Antar Jemput</option><option>Jasa Belanja</option><option>Jasa Antri</option><option>Jasa Menguburkan Hewan Peliharaan</option><option>Jasa Kubur Plasenta / Ari Ari</option><option>Pencarian / Pengambilan Bangkai Hewan</option><option>Caregiver / Pendamping Pasien RS</option><option>Layanan Request Jasa Sesuai Kebutuhan</option><option value="Layanan lainnya">Layanan lainnya</option>
    </select></div>
    <div id="josOfferOtherServiceWrap" class="field hidden"><label>Nama layanan lainnya</label><input id="josOfferOtherService" placeholder="Tulis nama layanan"></div>
-   <div class="field"><label>Jenis pekerjaan / detail penawaran (wajib)</label><textarea id="josOfferDetail" rows="3" placeholder="Contoh: pindah rumah ukuran sedang, minimal 2 mitra." required></textarea></div>
+   <div class="field"><label>Jenis pekerjaan (wajib)</label><select id="josOfferJobType" onchange="updateJosOfferJobType()" required><option value="">-- Pilih layanan terlebih dahulu --</option></select></div>
+   <div id="josOfferOtherJobWrap" class="field hidden"><label>Tuliskan jenis pekerjaan lainnya</label><input id="josOfferOtherJobType" placeholder="Nama jenis pekerjaan"></div>
+   <div class="field"><label>Catatan tambahan untuk pelanggan (opsional)</label><textarea id="josOfferExtraDetail" rows="3" placeholder="Contoh: alamat/lokasi, kondisi barang, luas area, jumlah unit, atau kebutuhan khusus."></textarea></div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <div class="field"><label>Tanggal baru</label><input id="josOfferDate" type="date" required></div>
     <div class="field"><label>Jam baru</label><input id="josOfferTime" type="time" required></div>
