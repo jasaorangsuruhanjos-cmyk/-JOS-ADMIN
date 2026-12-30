@@ -257,21 +257,6 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
  <button type="button" id="driverActiveTab" onclick="setDriverAdminFilter('active')">Akun Driver Aktif</button>
 </div>
 <div id="driverAdminMessage" class="msg"></div>
-<details class="item" style="margin:14px 0"><summary style="font-weight:800;cursor:pointer">＋ Buat Pesanan Driver</summary>
- <form id="driverOrderForm" style="padding-top:14px">
-  <div class="field"><label for="drvOrderService">Jenis layanan</label><input id="drvOrderService" required placeholder="Contoh: Angkut barang"></div>
-  <div class="field"><label for="drvOrderDescription">Keterangan pekerjaan</label><textarea id="drvOrderDescription" rows="2" placeholder="Detail pekerjaan, jumlah barang, catatan..."></textarea></div>
-  <div class="field"><label for="drvOrderCustomer">Nama pelanggan</label><input id="drvOrderCustomer" required></div>
-  <div class="field"><label for="drvOrderPhone">WhatsApp pelanggan</label><input id="drvOrderPhone" required inputmode="tel"></div>
-  <div class="field"><label for="drvOrderPickup">Alamat penjemputan</label><textarea id="drvOrderPickup" rows="2" required></textarea></div>
-  <div class="field"><label for="drvOrderPickupArea">Area penjemputan</label><input id="drvOrderPickupArea" placeholder="Kecamatan / kota"></div>
-  <div class="field"><label for="drvOrderDestination">Alamat tujuan (opsional)</label><textarea id="drvOrderDestination" rows="2"></textarea></div>
-  <div class="field"><label for="drvOrderDestinationArea">Area tujuan</label><input id="drvOrderDestinationArea" placeholder="Kecamatan / kota"></div>
-  <div class="field"><label for="drvOrderPrice">Tarif Driver (Rp)</label><input id="drvOrderPrice" type="number" min="0" step="1000" required></div>
-  <button class="btn green" id="drvOrderSubmit" type="submit">Terbitkan Pesanan & Kirim Notifikasi</button>
- </form>
-</details>
-<details class="item" style="margin:14px 0"><summary style="font-weight:800;cursor:pointer">📦 Pesanan Driver</summary><div class="actions" style="margin:10px 0"><button class="btn gray" type="button" onclick="loadDriverOrdersAdmin()">Muat ulang pesanan</button></div><div id="driverAdminOrderList"><div class="empty">Memuat pesanan Driver...</div></div></details>
 <div id="driverList"><div class="empty">Memuat pendaftaran Driver...</div></div>
 </div>
 </section>
@@ -804,7 +789,7 @@ $('pageSubheading').textContent=titles[name][1];
 if(name==='history'){switchHistorySource(activeHistorySource);}
 if(name==='analytics')loadWebsiteAnalytics();
 if(name==='manage')loadMitra();
-if(name==='drivers'){loadDrivers();loadDriverOrdersAdmin();}
+if(name==='drivers')loadDrivers();
 if(name==='affiliate')loadAffiliates();
 if(name==='reports')switchReportSource(activeReportSource);
 if(name==='notifications')loadManualNotificationHistory();
@@ -1132,6 +1117,11 @@ async function loadOrders(){
    if(offerError)console.warn('Riwayat penawaran belum dapat dimuat:',offerError.message);
    else adminOfferRows=(offerData||[]).map(x=>typeof x==='string'?JSON.parse(x):x);
   }
+  let driverOrders=[];
+  try{
+   const driverResult=await driverAdminCall('list_driver_orders');
+   driverOrders=Array.isArray(driverResult.orders)?driverResult.orders:[];
+  }catch(driverError){console.warn('Pesanan Driver belum dapat dimuat:',driverError);}
   const rushHourOrders=rushHourResult.data||[];
   await publishIncomingOrdersAutomatically(orderRows);
   const payments=paymentsResult.data||[],latestPayment=new Map();
@@ -1170,8 +1160,14 @@ async function loadOrders(){
     const mitra=(o._mitra||[]).map(m=>`<div class="meta">${esc(m.jos_mitra_nama||m.mitra_id||m.jos_mitra_id||'Mitra')} ${m.jos_mitra_whatsapp?'• '+esc(m.jos_mitra_whatsapp):''} ${m.is_coordinator?'• Koordinator':''}</div>`).join('')||'<div class="sub">Belum ada mitra bergabung.</div>';
     return `<article class="item"><strong>${esc(o.kode_order||o.id)} • ${esc(o.nama_layanan||'Pesanan RUSH HOUR')}</strong> <span class="badge">RUSH HOUR • ${esc(o.status||'Baru')}</span><details style="margin-top:10px"><summary style="cursor:pointer;color:var(--blue);font-size:12px;font-weight:800">Lihat detail pesanan RUSH HOUR</summary><div class="meta">Pelanggan: ${esc(o.nama_pelanggan)} • ${esc(o.whatsapp_pelanggan)}<br>Alamat: ${esc(o.alamat)}<br>Detail: ${esc(o.deskripsi)}<br>Harga pelanggan: <b>${money(o.harga_jasa)}</b><br>Fee mitra: <b>${money(o.upah_mitra)}</b><br>Jumlah mitra: ${esc(o.jumlah_mitra_bergabung||0)} / ${esc(o.required_mitra_count||o.jumlah_mitra_dibutuhkan||1)}<br>Dibuat: ${dt(o.dibuat_pada)}</div><div class="item" style="background:#f8fbfe;margin-top:10px"><strong>Informasi pembayaran RUSH HOUR</strong><div class="meta">Status: <b>${esc(({unpaid:'Menunggu pembayaran',menunggu_verifikasi:'Menunggu verifikasi admin',diterima:'Pembayaran terverifikasi',ditolak:'Pembayaran ditolak'}[paymentStatus]||p?.status_pembayaran||'Belum ada pembayaran'))}</b><br>Total tagihan: <b>${p?money(p.total_tagihan):'-'}</b><br>Metode: ${esc(p?.metode_pembayaran||'QRIS')}<br>Dikirim: ${p?dt(p.dibuat_pada):'-'}${p?.diverifikasi_pada?'<br>Diverifikasi: '+dt(p.diverifikasi_pada):''}${p?.catatan_admin?'<br>Catatan admin: '+esc(p.catatan_admin):''}</div>${proofHtml}${paymentActions}</div><div class="item" style="margin-top:10px"><strong>Mitra yang bergabung</strong>${mitra}</div><div class="item" style="margin-top:10px"><strong>Bukti pekerjaan / dokumentasi</strong>${evidence}</div><div class="actions"><button class="btn gray" onclick="rushHourSetStatus('${esc(o.id)}','Mitra ditugaskan')">Mitra ditugaskan</button><button class="btn gray" onclick="rushHourSetStatus('${esc(o.id)}','Menuju Lokasi')">Menuju lokasi</button><button class="btn gray" onclick="rushHourSetStatus('${esc(o.id)}','Mulai Pekerjaan')">Mulai pekerjaan</button><button class="btn gray" onclick="rushHourSetStatus('${esc(o.id)}','Pekerjaan Selesai')">Pekerjaan selesai</button><button class="btn gray" onclick="rushHourSetStatus('${esc(o.id)}','Menunggu Konfirmasi Penyelesaian')">Minta konfirmasi selesai</button><button class="btn red" onclick="rushHourSetStatus('${esc(o.id)}','Dibatalkan')">Batalkan</button></div></details></article>`;
    }).join('');
+  const driverActiveOrders=driverOrders.filter(o=>!['completed','cancelled'].includes(String(o.status||'').toLowerCase()));
+  const driverStatusLabels={available:'Tersedia',accepted:'Diterima',on_the_way:'Menuju Lokasi',in_progress:'Sedang Dikerjakan',completed:'Selesai',cancelled:'Dibatalkan'};
+  const driverHtml=driverActiveOrders.map(o=>{
+   const details=o.details||{};
+   return `<article class="item"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${esc(o.order_code||'Pesanan Driver')} • ${esc(o.service_name||'Pesanan mobil / Driver')}</strong><span class="badge" style="background:#fff2d9;color:#8a5700;border:1px solid #f0d59b">🚚 PESANAN MOBIL / DRIVER</span></div><div class="meta" style="margin-top:8px">Status Driver: <b>${esc(driverStatusLabels[o.status]||o.status||'Baru')}</b><br>Tarif Driver: <b>${money(o.price_amount)}</b><br>Pelanggan: ${esc(details.customer_name||'-')} • ${esc(details.customer_phone||'-')}<br>Penjemputan: ${esc(details.pickup_address||o.pickup_area||'-')}<br>Tujuan: ${esc(details.destination_address||o.destination_area||'-')}<br>Driver: ${esc(o.driver?.full_name||'Belum diambil')}${o.driver?.phone?' • '+esc(o.driver.phone):''}<br>Dibuat: ${dt(o.created_at)}</div>${o.description?'<div class="meta" style="margin-top:6px">Catatan: '+esc(o.description)+'</div>':''}</article>`;
+  }).join('');
   const bridgeNotice=rushHourResult.error?`<div class="notice">Data RUSH HOUR belum dapat dimuat: ${esc(rushHourResult.error.message||rushHourResult.error)}. Pesanan JOS tetap tampil normal.</div>`:'';
-  box.innerHTML=(josHtml+rhHtml)||'<div class="empty">Tidak ada pesanan baru atau sedang berjalan.</div>';
+  box.innerHTML=(josHtml+driverHtml+rhHtml)||'<div class="empty">Tidak ada pesanan baru atau sedang berjalan.</div>';
   if(bridgeNotice)box.insertAdjacentHTML('afterbegin',bridgeNotice);
  }catch(e){box.innerHTML=`<div class="notice">Gagal memuat pesanan/pembayaran: ${esc(e.message)}. Pastikan admin memiliki izin membaca jos_order_payments dan Storage payment-proofs.</div>`;}
 }
@@ -2229,28 +2225,6 @@ function changeDriverStatus(id,status){
 function approveAllDriver(id){
  if(confirm('Setujui seluruh 7 dokumen, kendaraan, dan aktifkan akun Driver ini?'))runDriverReview('approve_all_driver',{driver_id:id},'Seluruh dokumen dan kendaraan disetujui. Akun masuk ke daftar Driver Aktif.');
 }
-async function loadDriverOrdersAdmin(){
- const box=$('driverAdminOrderList');if(!box)return;
- box.innerHTML='<div class="empty">Memuat pesanan Driver...</div>';
- try{
-  const result=await driverAdminCall('list_driver_orders');
-  const rows=result.orders||[];
-  if(!rows.length){box.innerHTML='<div class="empty">Belum ada pesanan Driver.</div>';return}
-  const labels={available:'Tersedia',accepted:'Diterima',on_the_way:'Menuju Lokasi',in_progress:'Sedang Dikerjakan',completed:'Selesai',cancelled:'Dibatalkan'};
-  box.innerHTML=rows.map(o=>'<article class="item" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><strong>'+esc(o.service_name)+' • '+esc(o.order_code)+'</strong><span class="badge">'+esc(labels[o.status]||o.status)+'</span></div><div class="meta">Tarif Driver: Rp'+Number(o.price_amount||0).toLocaleString('id-ID')+'<br>Jemput: '+esc(o.pickup_area||'-')+'<br>Tujuan: '+esc(o.destination_area||'-')+'<br>Driver: '+esc(o.driver?.full_name||'Belum diambil')+(o.driver?.phone?' • '+esc(o.driver.phone):'')+'<br>Waktu: '+esc(dt(o.created_at))+'</div><div class="meta" style="margin-top:6px">Alamat jemput: '+esc(o.details?.pickup_address||'-')+'<br>Alamat tujuan: '+esc(o.details?.destination_address||'-')+'<br>Pelanggan: '+esc(o.details?.customer_name||'-')+' • '+esc(o.details?.customer_phone||'-')+'</div></article>').join('');
- }catch(e){box.innerHTML='<div class="notice">Gagal memuat pesanan Driver: '+esc(e.message)+'</div>';}
-}
-async function createDriverOrder(event){
- event.preventDefault();
- const button=$('drvOrderSubmit');button.disabled=true;button.textContent='Menerbitkan...';
- const payload={service_name:$('drvOrderService').value.trim(),description:$('drvOrderDescription').value.trim(),customer_name:$('drvOrderCustomer').value.trim(),customer_phone:$('drvOrderPhone').value.trim(),pickup_address:$('drvOrderPickup').value.trim(),pickup_area:$('drvOrderPickupArea').value.trim(),destination_address:$('drvOrderDestination').value.trim(),destination_area:$('drvOrderDestinationArea').value.trim(),price_amount:Number($('drvOrderPrice').value)};
- try{
-  const result=await driverAdminCall('create_driver_order',payload);
-  $('driverAdminMessage').textContent='Pesanan '+result.order.order_code+' berhasil diterbitkan. Notifikasi dikirim ke '+result.notified_drivers+' Driver aktif.';
-  $('driverOrderForm').reset();
- }catch(e){$('driverAdminMessage').textContent=e.message;$('driverAdminMessage').className='msg err';}
- finally{button.disabled=false;button.textContent='Terbitkan Pesanan & Kirim Notifikasi';}
-}
 async function loadDrivers(){
  const box=$('driverList'),msgBox=$('driverAdminMessage');if(box)box.innerHTML='<div class="empty">Memuat data Driver...</div>';if(msgBox)msgBox.textContent='';
  try{const result=await driverAdminCall('list_drivers');driverAdminRows=result.drivers||[];renderDrivers();}
@@ -2266,7 +2240,7 @@ function reviewDriverVehicle(id,status){runDriverReview('review_vehicle',{vehicl
 function approveDriver(id){if(confirm('Setujui akun Driver ini?'))runDriverReview('approve_driver',{driver_id:id},'Akun Driver berhasil disetujui dan kendaraan yang disetujui diaktifkan.')}
 function rejectDriver(id){if(confirm('Tolak pendaftaran Driver ini?'))runDriverReview('reject_driver',{driver_id:id},'Pendaftaran Driver ditolak.')}
 
-$('driverOrderForm')?.addEventListener('submit',createDriverOrder);
+
 </script>
 
 </body>
