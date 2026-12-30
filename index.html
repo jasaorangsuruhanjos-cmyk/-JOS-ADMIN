@@ -1485,42 +1485,50 @@ function updateJosOfferReason(){
  document.getElementById('josOfferReasonOtherWrap').classList.toggle('hidden',v!=='Lainnya');
 }
 const JOS_OFFER_JOB_TYPES={
- 'Pindahan & Angkut Barang':['Pindahan kos/kosan','Pindahan rumah kecil','Pindahan rumah sedang','Pindahan rumah besar','Pindahan kantor kecil','Pindahan kantor sedang','Pindahan kantor besar','Angkut barang saja'],
- 'Bongkar Muat / TKBM':['Hanya muat sedikit','Hanya muat sedang','Hanya muat banyak','Hanya bongkar sedikit','Hanya bongkar sedang','Hanya bongkar banyak','Bongkar muat sedikit','Bongkar muat sedang','Bongkar muat banyak'],
- 'Home Cleaning':['Cleaning kos','Cleaning rumah/kantor kecil','Cleaning rumah/kantor sedang','Cleaning rumah/kantor besar','Cleaning gudang'],
- 'Potong Rumput':['Area kecil','Area sedang','Area besar'],
- 'Pertukangan':['Pekerjaan ringan','Pekerjaan sedang','Pekerjaan berat'],
- 'Kusen, Jendela & Aluminium':['Tukang aluminium','Helper aluminium','Pemasangan kusen','Perbaikan kusen/jendela'],
- 'Cuci Toren Air':['Toren 300 liter','Toren 510–650 liter','Toren 700–1.100 liter','Toren 1.150–1.600 liter','Toren 1.650–2.200 liter','Toren 2.250–3.300 liter','Toren 3.350–4.300 liter','Toren 4.350–5.300 liter'],
- 'Pijat Relaksasi':['Pijat 60 menit','Pijat 90 menit','Pijat 120 menit'],
- 'Jasa Supir':['Supir 4 jam','Supir 8 jam','Supir 12 jam','Supir luar kota per hari'],
- 'Instalasi Listrik':['Perbaikan instalasi','Pemasangan instalasi baru per titik'],
- 'Taman & Landscaping':['Perawatan taman ringan','Perawatan taman sedang','Landscaping besar'],
- 'Jasa Cuci AC':['Cuci AC 0,5–1 PK','Cuci AC 1,2–2 PK'],
- 'Pengecatan':['Pengecatan ringan','Pengecatan sedang','Pengecatan besar'],
- 'Perbaikan Perabot':['Perbaikan ringan','Perbaikan sedang','Perbaikan berat'],
- 'Jasa Packing':['Packing sedikit','Packing sedang','Packing banyak'],
- 'Jasa Antar Jemput':['Antar jemput orang','Antar jemput barang','Pengiriman barang/dokumen'],
- 'Jasa Belanja':['Belanja kebutuhan / titip beli','Ambil dan antar pesanan'],
- 'Jasa Antri':['Antrean singkat','Antrean sedang','Antrean lama'],
- 'Jasa Menguburkan Hewan Peliharaan':['Hewan kecil','Hewan sedang','Hewan besar'],
- 'Jasa Kubur Plasenta / Ari Ari':['Penguburan plasenta / ari-ari'],
- 'Pencarian / Pengambilan Bangkai Hewan':['Lokasi mudah dijangkau','Lokasi sulit dijangkau','Lokasi tersembunyi'],
- 'Caregiver / Pendamping Pasien RS':['Pendamping 8 jam','Pendamping 12 jam','Pendamping 24 jam'],
- 'Layanan Request Jasa Sesuai Kebutuhan':['Pekerjaan sesuai permintaan pelanggan']
+ "Pindahan & Angkut Barang":[{"name":"Pindahan kos/kosan","fee":null,"min":1,"unit":null},{"name":"Pindahan rumah kecil","fee":170000,"min":1,"unit":null},{"name":"Pindahan rumah sedang","fee":200000,"min":2,"unit":null},{"name":"Pindahan rumah besar","fee":200000,"min":4,"unit":null},{"name":"Pindahan kantor kecil","fee":170000,"min":1,"unit":null},{"name":"Pindahan kantor sedang","fee":200000,"min":2,"unit":null},{"name":"Pindahan kantor besar","fee":200000,"min":4,"unit":null},{"name":"Angkut barang saja","fee":null,"min":1,"unit":null}],
+ "Bongkar Muat / TKBM":[{"name":"Hanya muat sedikit","fee":150000,"min":1,"unit":null},{"name":"Hanya muat sedang","fee":170000,"min":2,"unit":null},{"name":"Hanya muat banyak","fee":200000,"min":2,"unit":null},{"name":"Hanya bongkar sedikit","fee":150000,"min":1,"unit":null},{"name":"Hanya bongkar sedang","fee":170000,"min":2,"unit":null},{"name":"Hanya bongkar banyak","fee":200000,"min":2,"unit":null},{"name":"Bongkar muat sedikit","fee":180000,"min":1,"unit":null},{"name":"Bongkar muat sedang","fee":200000,"min":1,"unit":null},{"name":"Bongkar muat banyak","fee":250000,"min":1,"unit":null}],
+ "Home Cleaning":[{"name":"Cleaning kos","fee":150000,"min":1,"unit":null},{"name":"Cleaning rumah/kantor kecil","fee":150000,"min":1,"unit":null},{"name":"Cleaning rumah/kantor sedang","fee":170000,"min":2,"unit":null},{"name":"Cleaning rumah/kantor besar","fee":200000,"min":4,"unit":null},{"name":"Cleaning gudang","fee":200000,"min":1,"unit":null}],
+ "Potong Rumput":[{"name":"Area kecil","fee":150000,"min":1,"unit":null},{"name":"Area sedang","fee":170000,"min":2,"unit":null},{"name":"Area besar","fee":200000,"min":2,"unit":null}],
+ "Pertukangan":[{"name":"Pekerjaan ringan","fee":170000,"min":1,"unit":null},{"name":"Pekerjaan sedang","fee":200000,"min":2,"unit":null},{"name":"Pekerjaan berat","fee":200000,"min":3,"unit":null}],
+ "Kusen, Jendela & Aluminium":[{"name":"Tukang aluminium","fee":250000,"min":1,"unit":null},{"name":"Helper aluminium","fee":190000,"min":1,"unit":null},{"name":"Pemasangan kusen","fee":null,"min":1,"unit":null},{"name":"Perbaikan kusen/jendela","fee":null,"min":1,"unit":null}],
+ "Cuci Toren Air":[{"name":"Toren 300 liter","fee":125000,"min":1,"unit":"toren"},{"name":"Toren 510–650 liter","fee":150000,"min":1,"unit":"toren"},{"name":"Toren 700–1.100 liter","fee":170000,"min":1,"unit":"toren"},{"name":"Toren 1.150–1.600 liter","fee":200000,"min":1,"unit":"toren"},{"name":"Toren 1.650–2.200 liter","fee":220000,"min":1,"unit":"toren"},{"name":"Toren 2.250–3.300 liter","fee":250000,"min":1,"unit":"toren"},{"name":"Toren 3.350–4.300 liter","fee":280000,"min":1,"unit":"toren"},{"name":"Toren 4.350–5.300 liter","fee":300000,"min":1,"unit":"toren"}],
+ "Pijat Relaksasi":[{"name":"Pijat 60 menit","fee":null,"min":1,"unit":null},{"name":"Pijat 90 menit","fee":null,"min":1,"unit":null},{"name":"Pijat 120 menit","fee":null,"min":1,"unit":null}],
+ "Jasa Supir":[{"name":"Supir 4 jam","fee":140000,"min":1,"unit":null},{"name":"Supir 8 jam","fee":180000,"min":1,"unit":null},{"name":"Supir 12 jam","fee":250000,"min":1,"unit":null},{"name":"Supir luar kota per hari","fee":300000,"min":1,"unit":"hari"}],
+ "Instalasi Listrik":[{"name":"Perbaikan instalasi","fee":170000,"min":1,"unit":null},{"name":"Pemasangan instalasi baru per titik","fee":80000,"min":1,"unit":"titik"}],
+ "Taman & Landscaping":[{"name":"Perawatan taman ringan","fee":150000,"min":1,"unit":null},{"name":"Perawatan taman sedang","fee":170000,"min":2,"unit":null},{"name":"Landscaping besar","fee":200000,"min":2,"unit":null}],
+ "Jasa Cuci AC":[{"name":"Cuci AC 0,5–1 PK","fee":100000,"min":1,"unit":"unit AC"},{"name":"Cuci AC 1,2–2 PK","fee":120000,"min":1,"unit":"unit AC"}],
+ "Pengecatan":[{"name":"Pengecatan ringan","fee":170000,"min":1,"unit":null},{"name":"Pengecatan sedang","fee":200000,"min":2,"unit":null},{"name":"Pengecatan besar","fee":200000,"min":4,"unit":null}],
+ "Perbaikan Perabot":[{"name":"Perbaikan ringan","fee":150000,"min":1,"unit":null},{"name":"Perbaikan sedang","fee":180000,"min":1,"unit":null},{"name":"Perbaikan berat","fee":225000,"min":1,"unit":null}],
+ "Jasa Packing":[{"name":"Packing sedikit","fee":150000,"min":1,"unit":null},{"name":"Packing sedang","fee":170000,"min":2,"unit":null},{"name":"Packing banyak","fee":200000,"min":1,"unit":null}],
+ "Jasa Antar Jemput":[{"name":"Antar jemput orang","fee":null,"min":1,"unit":null},{"name":"Antar jemput barang","fee":null,"min":1,"unit":null},{"name":"Pengiriman barang/dokumen","fee":null,"min":1,"unit":null}],
+ "Jasa Belanja":[{"name":"Belanja kebutuhan / titip beli","fee":null,"min":1,"unit":null},{"name":"Ambil dan antar pesanan","fee":null,"min":1,"unit":null}],
+ "Jasa Antri":[{"name":"Antrean singkat","fee":100000,"min":1,"unit":null},{"name":"Antrean sedang","fee":150000,"min":1,"unit":null},{"name":"Antrean lama","fee":200000,"min":1,"unit":null}],
+ "Jasa Menguburkan Hewan Peliharaan":[{"name":"Hewan kecil","fee":100000,"min":1,"unit":null},{"name":"Hewan sedang","fee":150000,"min":1,"unit":null},{"name":"Hewan besar","fee":225000,"min":1,"unit":null}],
+ "Jasa Kubur Plasenta / Ari Ari":[{"name":"Penguburan plasenta / ari-ari","fee":150000,"min":1,"unit":null}],
+ "Pencarian / Pengambilan Bangkai Hewan":[{"name":"Lokasi mudah dijangkau","fee":120000,"min":1,"unit":null},{"name":"Lokasi sulit dijangkau","fee":150000,"min":1,"unit":null},{"name":"Lokasi tersembunyi","fee":190000,"min":1,"unit":null}],
+ "Caregiver / Pendamping Pasien RS":[{"name":"Pendamping 8 jam","fee":170000,"min":1,"unit":null},{"name":"Pendamping 12 jam","fee":200000,"min":1,"unit":null},{"name":"Pendamping 24 jam","fee":350000,"min":1,"unit":null}],
+ "Layanan Request Jasa Sesuai Kebutuhan":[{"name":"Tarif Rp120.000","fee":120000,"min":1,"unit":null},{"name":"Tarif Rp150.000","fee":150000,"min":1,"unit":null},{"name":"Tarif Rp190.000","fee":190000,"min":1,"unit":null},{"name":"Tarif Rp225.000","fee":225000,"min":1,"unit":null},{"name":"Tarif Rp250.000","fee":250000,"min":1,"unit":null},{"name":"Tarif Rp300.000","fee":300000,"min":1,"unit":null}]
 };
 function updateJosOfferService(){
  const v=document.getElementById('josOfferService').value;
  document.getElementById('josOfferOtherServiceWrap').classList.toggle('hidden',v!=='Layanan lainnya');
- const select=document.getElementById('josOfferJobType');
- const types=JOS_OFFER_JOB_TYPES[v]||[];
- select.innerHTML='<option value="">-- Pilih jenis pekerjaan --</option>'+types.map(x=>'<option value="'+x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')+'">'+x+'</option>').join('')+'<option value="Jenis lainnya">Jenis lainnya</option>';
- document.getElementById('josOfferOtherJobWrap').classList.add('hidden');
- document.getElementById('josOfferExtraDetail').value='';
+ const select=document.getElementById('josOfferJobType'),types=JOS_OFFER_JOB_TYPES[v]||[];
+ select.innerHTML='<option value="">-- Pilih jenis pekerjaan --</option>'+types.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('')+'<option value="Jenis lainnya">Jenis lainnya</option>';
+ document.getElementById('josOfferOtherJobWrap').classList.add('hidden');document.getElementById('josOfferExtraDetail').value='';
+ document.getElementById('josOfferCount').value='1';document.getElementById('josOfferCount').min='1';
+ const fee=document.getElementById('josOfferFee');fee.value='';fee.readOnly=false;fee.placeholder='Isi sesuai tarif website';
+ document.getElementById('josOfferCountLabel').textContent='Jumlah mitra';document.getElementById('josOfferFeeLabel').textContent='Tarif per mitra (Rp)';
 }
 function updateJosOfferJobType(){
- const other=document.getElementById('josOfferJobType').value==='Jenis lainnya';
- document.getElementById('josOfferOtherJobWrap').classList.toggle('hidden',!other);
+ const service=document.getElementById('josOfferService').value,value=document.getElementById('josOfferJobType').value;
+ document.getElementById('josOfferOtherJobWrap').classList.toggle('hidden',value!=='Jenis lainnya');
+ const item=JOS_OFFER_JOB_TYPES[service]?.[Number(value)],count=document.getElementById('josOfferCount'),fee=document.getElementById('josOfferFee');
+ if(!item){if(value==='Jenis lainnya'){count.min='1';count.value='1';fee.value='';fee.readOnly=false;}return;}
+ count.min=String(item.min||1);count.value=String(Math.max(Number(count.value)||1,item.min||1));
+ document.getElementById('josOfferCountLabel').textContent=item.unit?('Jumlah '+item.unit):'Jumlah mitra';
+ document.getElementById('josOfferFeeLabel').textContent=item.unit?('Tarif per '+item.unit+' (Rp)'):'Tarif per mitra (Rp)';
+ if(item.fee!==null){fee.value=String(item.fee);fee.readOnly=true;fee.title='Tarif otomatis mengikuti website JOS';}
+ else{fee.value='';fee.readOnly=false;fee.placeholder='Tarif belum tercantum di website; isi setelah konfirmasi';}
 }
 async function submitJosOrderOffer(){
  const form=document.getElementById('josOfferForm'),id=form?.dataset.orderId;
@@ -2075,8 +2083,8 @@ console.error('Service Worker gagal didaftarkan:',err);
     <div class="field"><label>Jam baru</label><input id="josOfferTime" type="time" required></div>
    </div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    <div class="field"><label>Jumlah mitra</label><input id="josOfferCount" type="number" min="1" max="10" step="1" required></div>
-    <div class="field"><label>Tarif per mitra (Rp)</label><input id="josOfferFee" type="number" min="1" step="1000" required></div>
+    <div class="field"><label id="josOfferCountLabel">Jumlah mitra</label><input id="josOfferCount" type="number" min="1" max="10" step="1" required></div>
+    <div class="field"><label id="josOfferFeeLabel">Tarif per mitra (Rp)</label><input id="josOfferFee" type="number" min="1" step="1000" required></div>
    </div>
    <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn gray" onclick="closeJosOfferModal()">Batal</button><button id="josOfferSubmit" type="submit" class="btn">Kirim penawaran</button></div>
   </form>
