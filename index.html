@@ -231,7 +231,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <button class="active" data-manage="partners">Akun Mitra Aktif</button>
 <button data-manage="applications">Pendaftaran Mitra</button>
 <button data-manage="assign">Penugasan Koordinator</button>
-<button data-manage="drivers">Kelola Driver</button>
+
 </div>
 <div id="manage-partners" class="manage-pane">
 <div id="partnerList">Memuat...</div>
@@ -242,13 +242,19 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <div id="manage-assign" class="manage-pane hidden">
 <div id="assignList">Memuat...</div>
 </div>
-<div id="manage-drivers" class="manage-pane hidden">
+
+</div>
+</section>
+
+<section id="tab-drivers" class="tab hidden">
+<div class="card">
+<div class="title">Kelola Driver</div>
+<p class="sub">Persetujuan dan pengelolaan akun Driver, verifikasi dokumen dan kendaraan, serta status akun.</p>
 <div class="row-between" style="gap:10px;flex-wrap:wrap;margin:10px 0">
-<div><strong>Kelola akun Driver</strong><div class="sub">Verifikasi pendaftaran, dokumen, kendaraan, dan status akun Driver.</div></div>
+<div><strong>Daftar akun Driver</strong><div class="sub">Kelola pendaftaran Driver secara terpisah dari Mitra.</div></div>
 <button type="button" class="btn gray" onclick="loadDriverAdmin()">Muat ulang</button>
 </div>
 <div id="driverAdminList"><div class="notice">Memuat data Driver...</div></div>
-</div>
 </div>
 </section>
 
@@ -387,7 +393,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <p class="sub">Menu pengelolaan tambahan tersedia di sini.</p>
 <div class="account-menu-grid">
 <button type="button" data-tab="analytics"><span>📊</span><strong>Analitik Website</strong><small>Grafik kunjungan, klik, pendaftaran pelanggan, dan pesanan JOS</small></button>
-<button type="button" data-tab="affiliate"><span>💸</span><strong>Affiliate</strong><small>Persetujuan dan pengelolaan affiliate</small></button><button type="button" data-tab="ratings"><span>⭐</span><strong>Penilaian Pelanggan</strong><small>Rating dan ulasan pelanggan untuk Mitra JOS</small></button>
+<button type="button" data-tab="drivers"><span>🚚</span><strong>Kelola Driver</strong><small>Persetujuan dan pengelolaan driver</small></button><button type="button" data-tab="affiliate"><span>💸</span><strong>Affiliate</strong><small>Persetujuan dan pengelolaan affiliate</small></button><button type="button" data-tab="ratings"><span>⭐</span><strong>Penilaian Pelanggan</strong><small>Rating dan ulasan pelanggan untuk Mitra JOS</small></button>
 </div>
 </div>
 </div>
@@ -767,6 +773,7 @@ const titles={
 orders:['Ringkasan',''],
 history:['Riwayat Pesanan',''],
 manage:['Kelola Mitra',''],
+drivers:['Kelola Driver','Persetujuan dan pengelolaan akun Driver.'],
 affiliate:['Manajemen Affiliate JOS','Persetujuan pendaftaran dan pengelolaan affiliate.'],
 reports:['Laporan',''],
 notifications:['Kirim Notifikasi JOS','Kirim pengumuman ke pelanggan dan mitra JOS.'],
@@ -779,6 +786,7 @@ $('pageSubheading').textContent=titles[name][1];
 if(name==='history'){switchHistorySource(activeHistorySource);}
 if(name==='analytics')loadWebsiteAnalytics();
 if(name==='manage')loadMitra();
+if(name==='drivers')loadDriverAdmin();
 if(name==='affiliate')loadAffiliates();
 if(name==='reports')switchReportSource(activeReportSource);
 if(name==='notifications')loadManualNotificationHistory();
@@ -794,7 +802,6 @@ document.querySelectorAll('.manage-pane').forEach(x=>x.classList.toggle('hidden'
 if(b.dataset.manage==='applications')loadMitra();
 if(b.dataset.manage==='partners')loadMitra();
 if(b.dataset.manage==='assign')loadAssignments();
- if(b.dataset.manage==='drivers')loadDriverAdmin();
 }));
 
 
