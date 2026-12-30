@@ -1429,7 +1429,7 @@ async function setOrderStatus(id,status){
   }
   const {error}=await db.rpc('jos_admin_set_order_status',{p_order_id:String(id),p_status:status});
   if(error)throw error;
-  if(status==='Tersedia')alert('Pesanan berhasil ditampilkan ke mitra. Fee bersih '+money(fee)+' per mitra sudah disimpan utuh. Admin 20% ditanggung pelanggan.');
+  if(status==='Tersedia')alert('Pesanan berhasil ditampilkan ke mitra. Fee bersih '+money(fee)+' per mitra sudah disimpan utuh. Admin 10% dari harga layanan.');
   await loadOrders();
  }catch(e){alert('Gagal mengubah status: '+e.message);}
 }
@@ -1566,7 +1566,7 @@ if(assignError)throw Error('Gagal membaca jumlah mitra yang benar-benar ditugask
 // Jumlah mitra laporan memakai penugasan nyata; jangan mengasumsikan minimal satu mitra.
 const mitraCount=o=>Number(assignedCount[String(o.id)]||0);
 const orderValues=o=>{
-const perMitra=Number(o.upah_mitra||0),count=mitraCount(o),wages=perMitra*count,isNewSplit=String(o.deskripsi||'').includes('Skema tarif: JOS_80_20_V2'),admin=wages*(isNewSplit ? 0.25 : 0.20),expected=wages+admin,gross=Number(o.harga_jasa||0);
+const perMitra=Number(o.upah_mitra||0),count=mitraCount(o),wages=perMitra*count,gross=Number(o.harga_jasa||0),admin=Math.max(0,gross-wages),expected=wages+admin;
 return {count,perMitra,wages,admin,gross,expected,difference:gross-expected,valid:count>0&&perMitra>0&&gross>0};
 };
 const totals=rows.reduce((a,o)=>{
@@ -1575,7 +1575,7 @@ a.gross+=v.gross;a.wages+=v.wages;a.admin+=v.admin;
 return a;
 },{gross:0,wages:0,admin:0});
 const financialIssues=rows.filter(o=>{const v=orderValues(o);return !v.valid||Math.abs(v.difference)>1;}).length;
-$('reportSummary').innerHTML=`<div class="grid"><div class="stat"><small>Total pesanan selesai</small><strong>${rows.length}</strong></div><div class="stat"><small>Omset kotor pelanggan</small><strong>${money(totals.gross)}</strong></div><div class="stat"><small>Total upah mitra</small><strong>${money(totals.wages)}</strong></div><div class="stat"><small>Pendapatan JOS (20%)</small><strong>${money(totals.admin)}</strong></div><div class="stat"><small>Pesanan perlu pemeriksaan</small><strong>${financialIssues}</strong></div></div>`;
+$('reportSummary').innerHTML=`<div class="grid"><div class="stat"><small>Total pesanan selesai</small><strong>${rows.length}</strong></div><div class="stat"><small>Omset kotor pelanggan</small><strong>${money(totals.gross)}</strong></div><div class="stat"><small>Total upah mitra</small><strong>${money(totals.wages)}</strong></div><div class="stat"><small>Pendapatan JOS (selisih aktual)</small><strong>${money(totals.admin)}</strong></div><div class="stat"><small>Pesanan perlu pemeriksaan</small><strong>${financialIssues}</strong></div></div>`;
 const daily={};
 rows.forEach(o=>{
 const d=localDateKey(new Date(o.completed_at)),v=orderValues(o);
@@ -1583,7 +1583,7 @@ if(!daily[d])daily[d]={count:0,gross:0,wages:0,admin:0};
 daily[d].count++;daily[d].gross+=v.gross;daily[d].wages+=v.wages;daily[d].admin+=v.admin;
 });
 const days=Object.entries(daily).sort((a,b)=>a[0].localeCompare(b[0]));
-$('reportList').innerHTML=`<h3 style="font-size:15px;margin:20px 0 8px">Rekap harian selama sebulan</h3><div style="overflow-x:auto"><table class="report-table"><thead><tr><th>Tanggal selesai</th><th>Pesanan selesai</th><th>Omset kotor</th><th>Total upah mitra</th><th>Pendapatan JOS 20%</th></tr></thead><tbody>${days.map(([d,v])=>`<tr><td>${new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'})}</td><td>${v.count}</td><td>${money(v.gross)}</td><td>${money(v.wages)}</td><td>${money(v.admin)}</td></tr>`).join('')}</tbody></table></div><h3 style="font-size:15px;margin:20px 0 8px">Rincian seluruh order bulan ini</h3>${rows.map(o=>{const v=orderValues(o);return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">${esc(o.status||'')}</span><div class="meta">${dt(o.completed_at)}<br>Pelanggan: ${esc(o.nama_pelanggan)}<br>Harga per mitra: ${money(v.perMitra)} × ${v.count} mitra = total upah ${money(v.wages)}<br>Admin JOS 20%: ${money(v.admin)}<br>Total tagihan pelanggan: ${money(v.gross)}<br>Selisih dari rumus JOS: ${money(v.difference)}${!v.valid?' • Perlu pemeriksaan data mitra/fee':''}</div></article>`;}).join('')||'<div class="empty">Belum ada order masuk pada bulan ini.</div>'}`;
+$('reportList').innerHTML=`<h3 style="font-size:15px;margin:20px 0 8px">Rekap harian selama sebulan</h3><div style="overflow-x:auto"><table class="report-table"><thead><tr><th>Tanggal selesai</th><th>Pesanan selesai</th><th>Omset kotor</th><th>Total upah mitra</th><th>Pendapatan JOS (selisih aktual)</th></tr></thead><tbody>${days.map(([d,v])=>`<tr><td>${new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'})}</td><td>${v.count}</td><td>${money(v.gross)}</td><td>${money(v.wages)}</td><td>${money(v.admin)}</td></tr>`).join('')}</tbody></table></div><h3 style="font-size:15px;margin:20px 0 8px">Rincian seluruh order bulan ini</h3>${rows.map(o=>{const v=orderValues(o);return `<article class="item"><strong>${esc(o.kode_order)} • ${esc(o.nama_layanan)}</strong> <span class="badge">${esc(o.status||'')}</span><div class="meta">${dt(o.completed_at)}<br>Pelanggan: ${esc(o.nama_pelanggan)}<br>Harga per mitra: ${money(v.perMitra)} × ${v.count} mitra = total upah ${money(v.wages)}<br>Margin JOS aktual: ${money(v.admin)}<br>Total tagihan pelanggan: ${money(v.gross)}<br>Selisih dari rumus JOS: ${money(v.difference)}${!v.valid?' • Perlu pemeriksaan data mitra/fee':''}</div></article>`;}).join('')||'<div class="empty">Belum ada order masuk pada bulan ini.</div>'}`;
 }catch(e){
 $('reportList').innerHTML='<div class="notice">Gagal membuat laporan: '+esc(e.message)+'</div>';
 }
