@@ -231,6 +231,7 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 <button class="active" data-manage="partners">Akun Mitra Aktif</button>
 <button data-manage="applications">Pendaftaran Mitra</button>
 <button data-manage="assign">Penugasan Koordinator</button>
+<button data-manage="drivers">Kelola Driver</button>
 </div>
 <div id="manage-partners" class="manage-pane">
 <div id="partnerList">Memuat...</div>
@@ -240,6 +241,13 @@ body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial,sans-serif;
 </div>
 <div id="manage-assign" class="manage-pane hidden">
 <div id="assignList">Memuat...</div>
+</div>
+<div id="manage-drivers" class="manage-pane hidden">
+<div class="row-between" style="gap:10px;flex-wrap:wrap;margin:10px 0">
+<div><strong>Kelola akun Driver</strong><div class="sub">Verifikasi pendaftaran, dokumen, kendaraan, dan status akun Driver.</div></div>
+<button type="button" class="btn gray" onclick="loadDriverAdmin()">Muat ulang</button>
+</div>
+<div id="driverAdminList"><div class="notice">Memuat data Driver...</div></div>
 </div>
 </div>
 </section>
@@ -786,6 +794,7 @@ document.querySelectorAll('.manage-pane').forEach(x=>x.classList.toggle('hidden'
 if(b.dataset.manage==='applications')loadMitra();
 if(b.dataset.manage==='partners')loadMitra();
 if(b.dataset.manage==='assign')loadAssignments();
+ if(b.dataset.manage==='drivers')loadDriverAdmin();
 }));
 
 
@@ -2121,6 +2130,39 @@ console.error('Service Worker gagal didaftarkan:',err);
   </form>
  </section>
 </div>
+
+
+<script>
+const DRIVER_ADMIN_ENDPOINT='https://aqhfkcdglfijdtsgyzmq.supabase.co/functions/v1/driver-admin';
+async function driverAdminCall(action,extra={}){
+ const {data:{session},error}=await db.auth.getSession();
+ if(error)throw error;
+ if(!session?.access_token)throw new Error('Sesi Admin JOS berakhir. Login ulang.');
+ const res=await fetch(DRIVER_ADMIN_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPABASE_KEY},body:JSON.stringify({action,...extra})});
+ let body={};try{body=await res.json()}catch(_){}
+ if(!res.ok)throw new Error(body.error||'Gagal mengakses data Driver ('+res.status+').');
+ return body;
+}
+async function loadDriverAdmin(){
+ const box=$('driverAdminList');if(!box)return;
+ box.innerHTML='<div class="notice">Memuat data Driver...</div>';
+ try{
+  const data=await driverAdminCall('list_drivers');
+  const drivers=Array.isArray(data.drivers)?data.drivers:[];
+  if(!drivers.length){box.innerHTML='<div class="empty">Belum ada pendaftaran Driver.</div>';return;}
+  box.innerHTML=drivers.map(d=>{
+   const vehicle=(d.vehicles||[]).map(v=>'<div class="meta">Kendaraan: '+esc(v.vehicle_type||'-')+' · '+esc(v.license_plate||'-')+' · '+esc(v.verification_status||'pending')+'</div><div class="actions"><button class="btn green" onclick="reviewDriverVehicle(\''+esc(v.id)+'\',\'approved\')">Setujui kendaraan</button><button class="btn red" onclick="reviewDriverVehicle(\''+esc(v.id)+'\',\'rejected\')">Tolak kendaraan</button></div>').join('');
+   const docs=(d.documents||[]).map(doc=>'<div class="row-between" style="gap:8px;border-top:1px solid var(--line);padding:8px 0"><div style="min-width:0"><strong>'+esc(doc.document_type)+'</strong><div class="meta">'+esc(doc.verification_status||'pending')+'</div>'+(doc.signed_url?'<a href="'+esc(doc.signed_url)+'" target="_blank" rel="noopener">Lihat dokumen</a>':'')+'</div><div class="actions"><button class="btn green" onclick="reviewDriverDocument(\''+esc(doc.id)+'\',\'approved\')">Setujui</button><button class="btn red" onclick="reviewDriverDocument(\''+esc(doc.id)+'\',\'rejected\')">Tolak</button></div></div>').join('');
+   return '<article class="item"><div class="row-between"><strong>'+esc(d.full_name||'Driver')+'</strong><span class="badge '+(d.account_status==='approved'?'green':'')+'">'+esc(d.account_status||'pending')+'</span></div><div class="meta">WhatsApp: '+esc(d.phone||'-')+'<br>Area: '+esc(d.service_area||'Jabodetabek')+'</div>'+vehicle+'<h4 style="margin:12px 0 4px">Dokumen</h4>'+(docs||'<div class="meta">Belum ada dokumen.</div>')+'<div class="actions" style="margin-top:12px"><button class="btn green" onclick="approveDriverAccount(\''+esc(d.user_id)+'\')">Setujui akun Driver</button><button class="btn red" onclick="rejectDriverAccount(\''+esc(d.user_id)+'\')">Tolak pendaftaran</button><button class="btn gray" onclick="suspendDriverAccount(\''+esc(d.user_id)+'\')">Nonaktifkan akun</button></div></article>';
+  }).join('');
+ }catch(e){box.innerHTML='<div class="notice">Gagal memuat Driver: '+esc(e.message)+'</div>';}
+}
+async function reviewDriverDocument(id,status){try{await driverAdminCall('review_document',{document_id:id,status});await loadDriverAdmin()}catch(e){alert(e.message)}}
+async function reviewDriverVehicle(id,status){try{await driverAdminCall('review_vehicle',{vehicle_id:id,status});await loadDriverAdmin()}catch(e){alert(e.message)}}
+async function approveDriverAccount(id){if(!confirm('Setujui akun Driver ini?'))return;try{await driverAdminCall('approve_driver',{driver_id:id});await loadDriverAdmin()}catch(e){alert(e.message)}}
+async function rejectDriverAccount(id){if(!confirm('Tolak pendaftaran Driver ini?'))return;try{await driverAdminCall('reject_driver',{driver_id:id});await loadDriverAdmin()}catch(e){alert(e.message)}}
+async function suspendDriverAccount(id){const reason=prompt('Alasan menonaktifkan akun Driver:');if(!reason?.trim())return;try{await driverAdminCall('set_driver_status',{driver_id:id,status:'suspended',reason:reason.trim()});await loadDriverAdmin()}catch(e){alert(e.message)}}
+</script>
 
 </body>
 </html>
