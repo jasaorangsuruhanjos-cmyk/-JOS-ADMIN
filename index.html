@@ -1094,9 +1094,9 @@ async function loadOrders(){
   orderRows=ordersResult.data||[];
   let adminOfferRows=[];
   if(orderRows.length){
-   const {data:offerData,error:offerError}=await db.from('jos_order_admin_offers').select('*').in('order_id',orderRows.map(o=>String(o.id))).order('created_at',{ascending:false});
+   const {data:offerData,error:offerError}=await db.rpc('jos_admin_list_order_offers',{p_order_ids:orderRows.map(o=>String(o.id))});
    if(offerError)console.warn('Riwayat penawaran belum dapat dimuat:',offerError.message);
-   else adminOfferRows=offerData||[];
+   else adminOfferRows=(offerData||[]).map(x=>typeof x==='string'?JSON.parse(x):x);
   }
   const rushHourOrders=rushHourResult.data||[];
   await publishIncomingOrdersAutomatically(orderRows);
